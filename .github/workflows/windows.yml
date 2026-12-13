@@ -42,9 +42,11 @@ jobs:
           Get-FileHash .\WhaleBreath-Setup-x64.exe
       - name: Install, migrate a sample plan and reopen from the Start Menu
         run: |
-          $env:LOCALAPPDATA=Join-Path $env:RUNNER_TEMP 'WhaleTest'
+          # The hosted runner has its own clean user profile. Shell shortcuts use that profile.
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Needs a disposable GitHub runner' }
           $data=Join-Path $env:LOCALAPPDATA 'WhaleBreath'
-          New-Item -Type Directory $data -Force | Out-Null
+          if (Test-Path $data) {throw 'Expected a fresh profile'}
+          New-Item -Type Directory $data | Out-Null
           $legacy=Join-Path $data 'plan.json'
           '{"Work":47,"Entries":[{"Kind":"待办","Title":"SampleMigration"}]}' | Set-Content $legacy -Encoding utf8NoBOM
           $before=(Get-FileHash $legacy).Hash
@@ -53,11 +55,15 @@ jobs:
           $doc=Join-Path $data 'workspace-v3.json'
           function Get-WhaleProcess { Get-Process WhaleBreath -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target } }
           foreach ($launch in @('.\WhaleBreath-Setup-x64.exe',$link)) {
-            Start-Process $launch
+            $started=Start-Process $launch -PassThru
             try {
               for ($i=0; $i -lt 45; $i++) {
                 Start-Sleep 1
                 $p=Get-WhaleProcess
+                if ($i -in 4,14,30,44) {
+                  Write-Host "target $(Test-Path $target) shortcut $(Test-Path $link) workspace $(Test-Path $doc) setupExited $($started.HasExited)"
+                  Get-Process 'WhaleBreath*' -ErrorAction SilentlyContinue | Format-Table Name,Id,Responding,MainWindowTitle
+                }
                 if ($p.MainWindowTitle -eq '鲸井有条' -and (Test-Path $doc)) { break }
               }
               if (!$p -or !$p.Responding -or $p.MainWindowTitle -ne '鲸井有条') {throw 'Missing desktop window'}
