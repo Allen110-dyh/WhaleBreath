@@ -39,6 +39,10 @@ func agentTurn(ctx context.Context, x Args, key string) (any, error) {
 			discoveredProtocols.Store(token, x.Protocol)
 		}
 	}
+	if _, bad := e.(*ToolArgumentsError); bad {
+		x.Instructions += "\n上一次工具参数不是完整有效的 JSON。请重新生成完整工具调用，所有字符串正确转义。此前尚未执行本次工具。"
+		return agentRequest(ctx, x, key)
+	}
 	return value, e
 }
 func agentRequest(ctx context.Context, x Args, key string) (any, error) {

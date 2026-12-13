@@ -103,6 +103,9 @@ struct WireAgent {
                 outputs.append(["type":"function_call","name":function["name"] ?? "","call_id":call["id"] ?? "","arguments":arguments])
             }
         }
+        for call in outputs where call["type"] as? String=="function_call" {
+            guard let raw=call["arguments"] as? String,((try? JSONSerialization.jsonObject(with:Data(raw.utf8))) as? [String:Any]) != nil else{throw IncompleteToolArguments()}
+        }
         guard !reply.isEmpty || outputs.contains(where:{$0["type"] as? String=="function_call"}) else{throw DeskError("模型未返回操作或完整答复。")}
         return ResponseTurn(text:reply,references:[],outputs:outputs)
     }

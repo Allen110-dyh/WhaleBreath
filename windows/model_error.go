@@ -47,3 +47,9 @@ func modelError(status int, body []byte) error {
 	}
 	return &ModelHTTPError{Status: status, Code: v.Error.Code, SuggestedProtocol: suggested, UnsupportedTools: (status == 400 || status == 404 || status == 422) && strings.Contains(why, "tool")}
 }
+
+type ToolArgumentsError struct{}
+
+func (*ToolArgumentsError) Error() string {
+	return "模型没有完整返回工具参数，请重试；没有执行这次操作"
+}

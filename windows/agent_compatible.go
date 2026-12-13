@@ -155,7 +155,7 @@ func compatibleAgent(ctx context.Context, x Args, key string) (any, error) {
 					}
 				}
 				if json.Unmarshal([]byte(args), &values) != nil {
-					return nil, errors.New("工具参数未完整返回，尚未执行")
+					return nil, &ToolArgumentsError{}
 				}
 				result.Calls = append(result.Calls, AgentCall{Name: name, Arguments: values, ID: id})
 			}

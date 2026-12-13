@@ -118,6 +118,7 @@ func boot() {
 	v := edge.NewChromium()
 	v.DataPath = filepath.Join(dir, "Runtime")
 	v.SetErrorCallback(func(e error) {
+        fmt.Fprintln(os.Stderr,"WebView2 initialization:",e)
 		if !ready {
 			fatalInit = true
 		}

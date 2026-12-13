@@ -89,6 +89,7 @@ func openRestViews(testing bool) {
 		}
 		call("SetWindowPos", h, ^uintptr(0), uintptr(bounds[0]), uintptr(bounds[1]), uintptr(bounds[2]-bounds[0]), uintptr(bounds[3]-bounds[1]), 0x50)
 		v := edge.NewChromium()
+        v.SetErrorCallback(func(e error){fmt.Println("Rest window initialization:",e)})
 		v.DataPath = filepathJoinRuntime()
 		item := &restView{window: h, view: v}
 		restingViews = append(restingViews, item)

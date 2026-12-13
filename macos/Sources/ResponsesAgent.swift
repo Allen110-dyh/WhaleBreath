@@ -29,6 +29,9 @@ struct ResponseTurn {
     var citations:[AgentReference] = []
 }
 
+struct IncompleteToolArguments:LocalizedError {
+    var errorDescription:String?{"模型未完整返回工具参数，这次没有执行。"}
+}
 private actor DiscoveredModelProtocols{
     static let shared=DiscoveredModelProtocols()
     private var values=[String:ModelWire]()
@@ -53,6 +56,8 @@ struct ResponsesClient {
                 return result
             }
             throw error
+        }catch is IncompleteToolArguments{
+            return try await requestTurn(access:selected,instructions:instructions+"\n上一次工具参数不是完整有效的 JSON。请完整生成并正确转义全部字符串，此前未执行这次工具。",input:input,tools:tools,searchRequired:searchRequired)
         }
     }
     private func requestTurn(access:ModelAccess,instructions:String,input:[[String:Any]],tools:[[String:any Sendable]],searchRequired:Bool)async throws->ResponseTurn{
