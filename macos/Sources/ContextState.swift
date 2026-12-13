@@ -275,6 +275,7 @@ extension LifeHost {
 }
 
 struct ContextStrip:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var context:ContextState
     @ObservedObject private var store:PlanStore
@@ -294,9 +295,9 @@ struct ContextStrip:View {
                 Spacer(minLength:0)
                 if let id=current.task,let row=store.state.items.first(where:{$0.id==id && !$0.isCompleted}) {
                     if context.progress(for:id)==ContextProgress.finish.rawValue {
-                        Button("标为完成"){host.toggleTask(row,occurrence:TaskBuckets.occurrence(row,on:Date(),calendar:host.engine.cal))}
+                        Button(L("标为完成")){host.toggleTask(row,occurrence:TaskBuckets.occurrence(row,on:Date(),calendar:host.engine.cal))}
                     } else {
-                        Button("查看任务"){host.modal = .task(row)}
+                        Button(L("查看任务")){host.modal = .task(row)}
                     }
                 }
             }.lifeCard(compact:true).accessibilityElement(children:.contain)

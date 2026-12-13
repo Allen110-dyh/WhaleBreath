@@ -22,7 +22,7 @@ func TestCompanionAnimationAssets(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			if config.Width != 1408 || config.Height != 1280 {
+			if config.Width != 2112 || config.Height != 1280 {
 				t.Fatal("companion frame atlas dimensions")
 			}
 		}

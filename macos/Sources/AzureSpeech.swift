@@ -40,13 +40,17 @@ enum AzureSpeech {
         let xml="""
         <speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="zh-CN"><voice name="\(voice.mandarinNeural)"><mstts:express-as style="\(style)" styledegree="0.45"><prosody rate="\(speed)">\(escaped)</prosody></mstts:express-as></voice></speak>
         """
+        let body:String
+        if AppStrings.code=="en" {
+            body="<speak version=\"1.0\" xml:lang=\"en-US\"><voice name=\""+voice.englishNeural+"\"><prosody rate=\""+speed+"\">"+escaped+"</prosody></voice></speak>"
+        } else {body=xml}
         var result=URLRequest(url:url,timeoutInterval:35)
         result.httpMethod="POST"
         result.setValue(key,forHTTPHeaderField:"Ocp-Apim-Subscription-Key")
         result.setValue("application/ssml+xml",forHTTPHeaderField:"Content-Type")
         result.setValue("audio-24khz-96kbitrate-mono-mp3",forHTTPHeaderField:"X-Microsoft-OutputFormat")
         result.setValue("WhaleBreath",forHTTPHeaderField:"User-Agent")
-        result.httpBody=Data(xml.utf8)
+        result.httpBody=Data(body.utf8)
         return result
     }
 }

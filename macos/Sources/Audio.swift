@@ -129,7 +129,8 @@ final class AVAudioPlayerBox {
         DispatchQueue.global(qos:.utility).async {
             let proc=Process(), pipe=Pipe()
             proc.executableURL=URL(fileURLWithPath:"/usr/bin/osascript")
-            proc.arguments=[script.path,command,track,String(QuietHours.endMinute*60),String(Int(transitionLead))]
+            let policy=QuietHours.schedule
+            proc.arguments=[script.path,command,track,String(policy.endMinute*60),String(Int(transitionLead)),String(policy.startMinute*60),policy.enabled ? "true":"false"]
             proc.standardOutput=pipe;proc.standardError=FileHandle.nullDevice
             var result="error"
             do {

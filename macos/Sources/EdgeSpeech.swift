@@ -8,6 +8,7 @@ struct EdgeVoice: Equatable {
     let id:String
     let pace:Double
     static func profile(_ persona:VoicePersona)->Self {
+        if AppStrings.code=="en" {return Self(name:persona.englishNeural,id:persona.englishNeural,pace:1)}
         switch persona {
         case .serena:return Self(name:"晓晓 · 日常女声",id:"zh-CN-XiaoxiaoNeural",pace:1)
         case .vivian:return Self(name:"晓伊 · 清亮女声",id:"zh-CN-XiaoyiNeural",pace:0.96)

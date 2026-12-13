@@ -16,7 +16,7 @@ with contextlib.redirect_stdout(sys.stderr):
         raise ValueError("Invalid recording format")
     recognizer = sherpa.OfflineRecognizer.from_sense_voice(
         model=str(assets / "content.onnx"), tokens=str(assets / "tokens.txt"),
-        provider="cpu", num_threads=2, language="zh", use_itn=True)
+        provider="cpu", num_threads=2, language=sys.argv[3] if len(sys.argv)>3 and sys.argv[3] in ("zh","en") else "zh", use_itn=True)
     stream = recognizer.create_stream()
     stream.accept_waveform(sample_rate, samples)
     recognizer.decode_stream(stream)

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TodaySpace: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var plan:PlanStore
     @ObservedObject private var preferences:LifePreferencesState
@@ -48,7 +49,7 @@ struct TodaySpace: View {
                 HStack {
                     Label(nudge.text,systemImage:"figure.walk")
                     Spacer()
-                    Button("留五分钟"){Task{await host.scheduleSuggestion(nudge)}}
+                    Button(L("留五分钟")){Task{await host.scheduleSuggestion(nudge)}}
                 }.lifeCard(compact:true)
             }
         }
@@ -66,7 +67,7 @@ struct TodaySpace: View {
     private func banner(_ now:Date)->some View {
         HStack(spacing:12) {
             VStack(alignment:.leading,spacing:7) {
-                Text(now,format:.dateTime.month().day().weekday().locale(Locale(identifier:"zh_CN")))
+                Text(now,format:.dateTime.month().day().weekday().locale(AppStrings.locale))
                     .font(.system(size:15,weight:.medium))
                 Text(greeting(now)).font(.system(size:36,weight:.semibold)).accessibilityAddTraits(.isHeader)
                 ViewThatFits(in:.horizontal) {
@@ -93,7 +94,7 @@ struct TodaySpace: View {
                 .background(.thickMaterial,in:RoundedRectangle(cornerRadius:15,style:.continuous))
                 .accessibilityElement(children:.combine).help(host.weatherText(reading))
         } else {
-            Button("选择天气城市"){host.settingsGroup="通用与外观";host.section = .settings}.buttonStyle(.link)
+            Button(L("选择天气城市")){host.settingsGroup="通用与外观";host.section = .settings}.buttonStyle(.link)
         }
     }
 
@@ -105,7 +106,7 @@ struct TodaySpace: View {
         }
         return VStack(alignment:.leading,spacing:10) {
             CardHeading(title:"今日聚焦",symbol:"checklist"){
-                Button("打开计划"){host.section = .plan}.buttonStyle(.link)
+                Button(L("打开计划")){host.section = .plan}.buttonStyle(.link)
                     .accessibilityIdentifier("today.plan")
             }
             Divider()
@@ -122,7 +123,7 @@ struct TodaySpace: View {
                         }
                         TaskLine(host:host,row:task,shortDate:true,occurrence:row.start)
                         if row.kind == .unscheduled {
-                            Button("排进空档"){Task{await host.placeInOpening(task.id)}}.buttonStyle(.link).padding(.leading,28)
+                            Button(L("排进空档")){Task{await host.placeInOpening(task.id)}}.buttonStyle(.link).padding(.leading,28)
                         }
                     }
                 } else {TodayRow(host:host,row:row)}
@@ -131,21 +132,21 @@ struct TodaySpace: View {
                 DayDraftView(host:host,draft:draft)
             }
             if dated.isEmpty && draft==nil {
-                Text(day.kind == .complete ? "今天的安排已完成。":"今天的清单还是空的。").foregroundStyle(.secondary)
+                Text(L(day.kind == .complete ? "今天的安排已完成。":"今天的清单还是空的。")).foregroundStyle(.secondary)
             }
             HStack(spacing:12) {
                 if !day.finished.isEmpty {
                     Button{showDone.toggle()} label:{
-                        Label("已完成 \(day.finished.count)",systemImage:showDone ? "chevron.up":"chevron.down")
+                        Label(L("已完成 \(day.finished.count)"),systemImage:showDone ? "chevron.up":"chevron.down")
                     }.buttonStyle(.plain)
                 }
                 if day.unplaced>0 || dated.count>5 {
                     Button {host.showChecklist()}label:{
-                        Label(day.unplaced>0 ? "未排期 \(day.unplaced) 项":"全部待办",systemImage:"tray")
+                        Label(L(day.unplaced>0 ? "未排期 \(day.unplaced) 项":"全部待办"),systemImage:"tray")
                     }.buttonStyle(.link).accessibilityIdentifier("today.checklist")
                 }
                 Spacer(minLength:0)
-                Button{host.modal = .task(nil)}label:{Label("新建",systemImage:"plus")}.buttonStyle(.link)
+                Button{host.modal = .task(nil)}label:{Label(L("新建"),systemImage:"plus")}.buttonStyle(.link)
             }.font(.system(size:13,weight:.medium))
             if showDone {
                 ForEach(day.finished){row in
@@ -154,8 +155,8 @@ struct TodaySpace: View {
             }
             Spacer(minLength:0)
             HStack {
-                TextField("快速记一件事",text:$quick).textFieldStyle(.roundedBorder).onSubmit(add)
-                Button("添加",action:add).disabled(adding || quick.trimmingCharacters(in:.whitespaces).isEmpty)
+                TextField(L("快速记一件事"),text:$quick).textFieldStyle(.roundedBorder).onSubmit(add)
+                Button(L("添加"),action:add).disabled(adding || quick.trimmingCharacters(in:.whitespaces).isEmpty)
             }.frame(minHeight:WorkspaceLayout.footerHeight)
         }.lifeCard(fillRow:true)
     }
@@ -175,11 +176,11 @@ struct TodaySpace: View {
         let morning=kind == .morning
         return VStack(alignment:.leading,spacing:8) {
             CardHeading(title:"早晚报",symbol:"newspaper") {
-                Button("打开早晚报"){host.showBrief(kind)}
+                Button(L("打开早晚报")){host.showBrief(kind)}
                     .buttonStyle(.link).accessibilityIdentifier("today.allNews")
             }
             Divider()
-            if shown.isEmpty {Text(host.briefPrefs.collectsNews ? "暂时没有新资讯":"每日新闻已关闭").foregroundStyle(.secondary)}
+            if shown.isEmpty {Text(L(host.briefPrefs.collectsNews ? "暂时没有新资讯":"每日新闻已关闭")).foregroundStyle(.secondary)}
             ForEach(shown){item in
                 if let url=item.story.link {
                     Link(destination:url) {
@@ -195,13 +196,14 @@ struct TodaySpace: View {
             }
             if paired {Spacer(minLength:0)}
             Button{if host.silent(){host.showBrief(kind)}else{host.playBrief(kind)}}label:{
-                Label((host.silent() ? "查看":"收听")+(morning ? "早报":"晚报"),systemImage:host.silent() ? "text.alignleft":"play.fill")
+                Label(L((host.silent() ? "查看":"收听")+(morning ? "早报":"晚报")),systemImage:host.silent() ? "text.alignleft":"play.fill")
             }.buttonStyle(.link).font(.system(size:13,weight:.medium))
         }.lifeCard(fillRow:paired)
     }
 }
 
 struct DailyControls:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var rhythm:LifeRhythmState
     @ObservedObject private var plan:PlanStore
@@ -230,11 +232,11 @@ struct DailyControls:View {
             Divider().frame(height:36)
             HStack(spacing:10) {
                 VStack(alignment:.leading,spacing:6) {
-                    Label("喝水 \(water) / \(goal) 杯",systemImage:water>=goal ? "checkmark.circle.fill":"drop.fill")
+                    Label(L("喝水 \(water) / \(goal) 杯"),systemImage:water>=goal ? "checkmark.circle.fill":"drop.fill")
                         .monospacedDigit().lineLimit(1)
                     ProgressTrack(fraction:min(1,Double(water)/Double(goal)))
                 }
-                Button("记一杯"){host.recordHabit("water")}.accessibilityIdentifier("today.water")
+                Button(L("记一杯")){host.recordHabit("water")}.accessibilityIdentifier("today.water")
             }.frame(minWidth:0,maxWidth:.infinity)
           }
           TimelineView(.periodic(from:.now,by:5)){clock in
@@ -247,13 +249,14 @@ struct DailyControls:View {
                     Spacer(minLength:0)
                     Image(systemName:"chevron.right").font(.caption)
                 }.font(.system(size:13)).foregroundStyle(.secondary).contentShape(Rectangle())
-            }.buttonStyle(.plain).help("查看日常提醒状态和间隔").accessibilityIdentifier("today.careStatus")
+            }.buttonStyle(.plain).help(L("查看日常提醒状态和间隔")).accessibilityIdentifier("today.careStatus")
           }
         }.font(.system(size:14,weight:.medium)).lifeCard(compact:true)
     }
 }
 
 private struct ProgressTrack:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let fraction:Double
     var body:some View {
         GeometryReader{proxy in
@@ -266,6 +269,7 @@ private struct ProgressTrack:View {
 }
 
 private struct TodayRow:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let row:DayOverview.Row
     private var label:String {
@@ -286,11 +290,11 @@ private struct TodayRow:View {
                         if task.starred {Image(systemName:"star.fill").foregroundStyle(.orange).font(.caption)}
                         Spacer(minLength:0)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).help("修改 · "+row.title)
+                }.buttonStyle(.plain).help(L("修改 · "+row.title))
                 if task.repeatRule==nil {
                     Button{host.toggleTask(task)}label:{
                         Image(systemName:"circle").frame(width:23,height:24).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel("完成"+row.title)
+                    }.buttonStyle(.plain).accessibilityLabel(L("完成"+row.title))
                 }
             } else {
                 Text(row.title).font(.system(size:14,weight:.medium)).lineLimit(1)

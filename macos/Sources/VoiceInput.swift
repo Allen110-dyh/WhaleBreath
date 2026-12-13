@@ -133,7 +133,7 @@ private final class RecognitionFeed:@unchecked Sendable {
                 }
             }
             guard generation==id else{return}
-            let native = auth == .authorized ? SFSpeechRecognizer(locale:Locale(identifier:"zh-CN")) : nil
+            let native = auth == .authorized ? SFSpeechRecognizer(locale:Locale(identifier:AppStrings.recognitionLocale)) : nil
             if let native,native.isAvailable,(!available || native.supportsOnDeviceRecognition) {
                 self.recognizer=native
                 let request=SFSpeechAudioBufferRecognitionRequest()

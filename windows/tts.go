@@ -108,3 +108,15 @@ func naturalSpeech(ctx context.Context, p Settings, text string, index int, key 
 	}
 	return b, nil
 }
+
+func voiceSlot(voice, fallback string) int {
+	if voice == "" || voice == "跟随对话" {
+		voice = fallback
+	}
+	for i, name := range []string{"Serena · 轻柔女声", "清亮女声", "Sohee · 舒缓女声", "Uncle Fu · 沉稳男声", "青年男声", "低沉男声"} {
+		if name == voice || strings.HasPrefix(voice, []string{"女声一", "女声二", "女声三", "男声一", "男声二", "男声三"}[i]) {
+			return i
+		}
+	}
+	return 0
+}

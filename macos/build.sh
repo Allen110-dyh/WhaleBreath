@@ -11,6 +11,8 @@ swiftc -parse-as-library -swift-version 5 -O -module-name WhaleBreath \
   -target "$(uname -m)-apple-macos14.0" -lsqlite3 -I KeychainSupport \
   -file-prefix-map "$PWD"=. -module-cache-path "$stage/modules" Sources/*.swift -o "$dest/MacOS/WhaleBreath"
 cp Info.plist "$dest/"
+mkdir -p "$assets/Localization"
+cp Resources/Localization/en.json "$assets/Localization/"
 python3 Tools/PrepareSounds.py
 mkdir -p "$assets/sounds" "$assets/ThirdParty" "$assets/CatSounds"
 cp Resources/ThirdParty/{chrono-zh.js,chrono-LICENSE.txt,stretchly-ideas.json,stretchly-LICENSE.txt,NOTICE.md} "$assets/ThirdParty/"

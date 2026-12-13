@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor struct CatIdleLayers {
     let group:CALayer
     let tail:CALayer
+    let body:CALayer
     let face:CALayer
     let half:CALayer?
     let shut:CALayer?
@@ -50,7 +51,7 @@ import SwiftUI
                 tile.opacity=0;tile.add(anim,forKey:"blink")
             }
         }
-        return Self(group:group,tail:tail,face:face,half:lidLayer,shut:blinkLayer)
+        return Self(group:group,tail:tail,body:body,face:face,half:lidLayer,shut:blinkLayer)
     }
 }
 
@@ -91,6 +92,7 @@ private struct BannerCat:NSViewRepresentable {
 }
 
 struct ThemeCompanion:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let theme:WhaleTheme
     let gesture:WhaleGesture
     var preview=false

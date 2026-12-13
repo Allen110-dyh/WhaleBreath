@@ -4,13 +4,13 @@ const DesktopAgent=(()=>{
  const C=typeof module!=='undefined'?require('./contract.js'):MacContract;
  const R=typeof module!=='undefined'?require('./rules.js'):CrossPlatform;
  const domainIDs=['research','body','selfCare','joy','horizon'];
- const fieldMap={speechVolume:'volume',cueVolume:'cueVolume',catVolume:'catVolume',rate:'speed',voice:'voice',briefingVoice:'briefVoice',pause:'pauseSeconds',theme:'theme',appearance:'dark',catDisplay:'pet',catSounds:'petSound',careVoice:'careSpeak',careTiming:'care',focusMinutes:'focus',focusBreak:'pause',workMinutes:'work',restMinutes:'rest',waterGoal:'water',exerciseGoal:'exercise',wake:'wake',workStart:'start',sleep:'sleep',motion:'motion',spokenReminders:'speak',autoPlan:'autoPlan'};
+ const fieldMap={speechVolume:'volume',cueVolume:'cueVolume',catVolume:'catVolume',rate:'speed',voice:'voice',briefingVoice:'briefVoice',pause:'pauseSeconds',theme:'theme',appearance:'dark',catDisplay:'pet',catSounds:'petSound',careVoice:'careSpeak',careTiming:'care',focusMinutes:'focus',focusBreak:'pause',workMinutes:'work',restMinutes:'rest',waterGoal:'water',exerciseGoal:'exercise',wake:'wake',workStart:'start',sleep:'sleep',motion:'motion',spokenReminders:'speak',autoPlan:'autoPlan',quietStart:'quietStart',quietEnd:'quietEnd',quietEnabled:'quietEnabled',language:'language'};
  const options={
-  theme:['paper','forest','cosmos','berry','amber','tide'],
+  language:['zh','en'],theme:['paper','forest','cosmos','berry','amber','tide'],
   appearance:['system','light','dark'],catDisplay:['desktop','breaks','hidden'],
   careTiming:['smart','restOrIdle','rest','off'],voice:C.voices.map(x=>x.id),briefingVoice:C.voices.map(x=>x.id)
  };
- const phase={theme:[0,1,2,3,4,5],appearance:['跟随系统','浅色','深色'],catDisplay:['常驻','仅休息','隐藏'],careTiming:['智能合并','休息或空闲','只在休息','关闭'],voice:[1,2,3,4,5,6],briefingVoice:[1,2,3,4,5,6]};
+ const phase={language:['zh','en'],theme:[0,1,2,3,4,5],appearance:['跟随系统','浅色','深色'],catDisplay:['常驻','仅休息','隐藏'],careTiming:['智能合并','休息或空闲','只在休息','关闭'],voice:[1,2,3,4,5,6],briefingVoice:[1,2,3,4,5,6]};
  const actualVoice=i=>i>0?C.voices[i-1].title:'系统默认';
  function text(s,max=4000){if(typeof s!=='string'||!s.trim()||s.trim().length>max)throw Error('请补充具体内容');return s.trim()}
  function stamp(raw){
@@ -80,7 +80,9 @@ function policy(db,now,request){
    if(!changes?.length||changes.length>25)throw Error('请提供设置变更');
    for(const c of changes){
     if(!fieldMap[c.field]||!['set','add','next'].includes(c.mode))throw Error('设置选项无效');
-    if(!c.evidence||!this.request.includes(c.evidence)||/不要|先别|假设|只讨论/.test(this.request))throw Error('需要本轮明确的设置要求');
+    if(!c.evidence||!this.request.includes(c.evidence)||/不要|先别|假设|只讨论|\b(?:do not|don't|never|what if|hypothetically|just asking|only discuss)\b/i.test(this.request))throw Error('需要本轮明确的设置要求');
+    if(c.mode==='next'&&!['voice','briefingVoice','theme','language'].includes(c.field))throw Error('这一项不能轮换');
+    if(c.mode==='add'&&['language','quietStart','quietEnd','quietEnabled'].includes(c.field))throw Error('这一项需要具体选项');
     const k=fieldMap[c.field],p=this.db.prefs;let value=c.value;
     if(options[c.field]){
      const list=options[c.field],choices=phase[c.field];
@@ -90,10 +92,10 @@ function policy(db,now,request){
      }
      const i=list.indexOf(value);if(i<0)throw Error('请选择有效选项');
      value=/Voice|voice/.test(c.field)?actualVoice(choices[i]):choices[i];
-    }else if(['catSounds','careVoice','motion','spokenReminders','autoPlan'].includes(c.field)){
+    }else if(['catSounds','careVoice','motion','spokenReminders','autoPlan','quietEnabled'].includes(c.field)){
      if(!['true','false','on','off','1','0'].includes(String(value)))throw Error('请明确开启或关闭');
      value=['true','on','1'].includes(String(value));
-    }else if(['wake','workStart','sleep'].includes(c.field)){
+    }else if(['wake','workStart','sleep','quietStart','quietEnd'].includes(c.field)){
      if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error('请提供有效时刻');
     }else value=R.setting(p,k,value,c.mode);
     p[k]=value;if(['work','start'].includes(k)){p.fixedDefaults??=[];if(!p.fixedDefaults.includes(k))p.fixedDefaults.push(k)}this.changes.push({field:c.field,value});
@@ -149,7 +151,7 @@ function policy(db,now,request){
      if(args.kind==='目标')p.goals=W.goalLines([p.goals,content].filter(Boolean).join('\n')).join('\n');
      if(args.kind==='阶段')p.stage=content;changed(p.title);return {recorded:true,project_id:p.id};
     }
-    case 'get_app_status':return {page:this.live.page||'今日',mode:this.live.mode||'观察中',work_minutes:Math.floor((this.live.active||0)/60),quiet:now.getHours()<9||db.prefs.quietTo>+now,model:db.prefs.model,voice:db.prefs.voice,speed:db.prefs.speed,fold:db.prefs.folds,news:db.prefs.news,settings:db.prefs,allowed_preferences:C.butlerFields.map(f=>({field:f.id,title:f.title,current:db.prefs[fieldMap[f.id]],options:options[f.id]?.map((code,i)=>({code,label:f.id==='theme'?W.cats[i]+' · '+W.themes[i]:f.id==='voice'||f.id==='briefingVoice'?C.voices[i].title:phase[f.id][i]}))||null,bounds:({speechVolume:[0,100],cueVolume:[0,100],catVolume:[0,100],rate:[.65,1.7],pause:[1,10],focusMinutes:[1,180],focusBreak:[1,30],workMinutes:[5,180],restMinutes:[1,20],waterGoal:[1,20],exerciseGoal:[5,240]})[f.id]||null}))};
+    case 'get_app_status':return {page:this.live.page||'今日',mode:this.live.mode||'观察中',work_minutes:Math.floor((this.live.active||0)/60),quiet:W.quiet(db.prefs,now)||db.prefs.quietTo>+now,model:db.prefs.model,voice:db.prefs.voice,speed:db.prefs.speed,fold:db.prefs.folds,news:db.prefs.news,settings:db.prefs,allowed_preferences:C.butlerFields.map(f=>({field:f.id,title:f.title,current:db.prefs[fieldMap[f.id]],options:options[f.id]?.map((code,i)=>({code,label:f.id==='theme'?W.cats[i]+' · '+W.themes[i]:f.id==='language'?['中文','English'][i]:f.id==='voice'||f.id==='briefingVoice'?C.voices[i].title:phase[f.id][i]}))||null,bounds:({speechVolume:[0,100],cueVolume:[0,100],catVolume:[0,100],rate:[.65,1.7],pause:[1,10],focusMinutes:[1,180],focusBreak:[1,30],workMinutes:[5,180],restMinutes:[1,20],waterGoal:[1,20],exerciseGoal:[5,240]})[f.id]||null}))};
     case 'search_workspace':{
      const q=text(args.query,160).toLocaleLowerCase();
      const has=x=>JSON.stringify(x).toLocaleLowerCase().includes(q);

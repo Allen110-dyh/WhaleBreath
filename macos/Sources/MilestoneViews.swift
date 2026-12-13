@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MilestoneCard: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host: LifeHost
     let items: [Milestone]
     let today: MilestoneDate
@@ -15,13 +16,13 @@ struct MilestoneCard: View {
             CardHeading(title:"倒数日",symbol:"calendar.badge.clock") {
                 if rows.count>3 {
                     Button{expanded.toggle()}label:{
-                        Text(expanded ? "收起":"展开其余 \(rows.count-3) 项")
+                        Text(L(expanded ? "收起":"展开其余 \(rows.count-3) 项"))
                             .frame(minWidth:90,minHeight:24).contentShape(Rectangle())
                     }
                         .buttonStyle(.link).accessibilityIdentifier("today.dates")
                 }
                 Button{host.modal = .milestone(nil)}label:{
-                    Label(rows.isEmpty ? "添加重要日子":"添加",systemImage:"plus")
+                    Label(L(rows.isEmpty ? "添加重要日子":"添加"),systemImage:"plus")
                 }.accessibilityIdentifier("milestone.add")
             }
             ForEach(Array(stride(from:0,to:count,by:3)),id:\.self){offset in
@@ -43,6 +44,7 @@ struct MilestoneCard: View {
 }
 
 private struct MilestoneRow: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let item: Milestone
     let count: Milestone.Count
 
@@ -98,6 +100,7 @@ private struct MilestoneRow: View {
 }
 
 struct MilestoneEditor: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host: LifeHost
     let original: Milestone?
     @Environment(\.dismiss) private var dismiss
@@ -134,46 +137,46 @@ struct MilestoneEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(original == nil ? "添加倒数日" : "编辑倒数日").font(.title2.bold())
+            Text(L(original == nil ? "添加倒数日" : "编辑倒数日")).font(.title2.bold())
             Form {
-                TextField("名称", text: $title, prompt: Text("例如：毕业、论文答辩、结婚纪念日"))
+                TextField(L("名称"), text: $title, prompt: Text(L("例如：毕业、论文答辩、结婚纪念日")))
                     .accessibilityIdentifier("milestone.name")
-                Picker("日期精度", selection: $monthOnly) {
-                    Text("具体日期").tag(false)
-                    Text("只记年月").tag(true)
+                Picker(L("日期精度"), selection: $monthOnly) {
+                    Text(L("具体日期")).tag(false)
+                    Text(L("只记年月")).tag(true)
                 }.pickerStyle(.segmented)
                 if monthOnly {
                     HStack {
-                        TextField("年份", text: $yearText).frame(maxWidth: 105)
-                        Picker("月份", selection: $month) {
-                            ForEach(1...12, id: \.self) { Text("\($0) 月").tag($0) }
+                        TextField(L("年份"), text: $yearText).frame(maxWidth: 105)
+                        Picker(L("月份"), selection: $month) {
+                            ForEach(1...12, id: \.self) { Text(L("\($0) 月")).tag($0) }
                         }.frame(maxWidth: 125)
                     }
                 } else {
-                    DatePicker("日期", selection: $exactDate, displayedComponents: .date)
+                    DatePicker(L("日期"), selection: $exactDate, displayedComponents: .date)
                         .environment(\.calendar, calendar)
                         .environment(\.timeZone, calendar.timeZone)
                 }
-                Toggle("每年重复", isOn: $yearly)
+                Toggle(L("每年重复"), isOn: $yearly)
                 if yearly, target?.month == 2, target?.day == 29 {
-                    Text("平年按 2 月 28 日纪念。").font(.caption).foregroundStyle(.secondary)
+                    Text(L("平年按 2 月 28 日纪念。")).font(.caption).foregroundStyle(.secondary)
                 }
-                Toggle("置顶到今日", isOn: $pinned)
+                Toggle(L("置顶到今日"), isOn: $pinned)
             }
             if let target, let count = Milestone(title: title, target: target, yearly: yearly)
                 .count(on: MilestoneDate(Date(), calendar: calendar)) {
                 Label(count.text, systemImage: "calendar.badge.clock").font(.callout).foregroundStyle(.secondary)
             }
-            if !error.isEmpty { Text(error).font(.callout).foregroundStyle(.red) }
+            if !error.isEmpty { Text(L(error)).font(.callout).foregroundStyle(.red) }
             HStack {
                 if original != nil {
-                    Button("移除", role: .destructive) { save(remove: true) }
+                    Button(L("移除"), role: .destructive) { save(remove: true) }
                         .buttonStyle(WhaleCapsuleButtonStyle())
                         .accessibilityIdentifier("milestone.remove")
                 }
                 Spacer()
-                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("保存") { save(remove: false) }
+                Button(L("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("保存")) { save(remove: false) }
                     .buttonStyle(WhaleCapsuleButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || target == nil)
                     .accessibilityIdentifier("milestone.save")

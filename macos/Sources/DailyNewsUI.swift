@@ -1,16 +1,18 @@
 import SwiftUI
 
 struct NewsSwitch: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host: LifeHost
     var body: some View {
-        Toggle("自动采集",isOn:Binding(get:{host.briefPrefs.collectsNews},set:{host.setNewsEnabled($0)}))
+        Toggle(L("自动采集"),isOn:Binding(get:{host.briefPrefs.collectsNews},set:{host.setNewsEnabled($0)}))
             .toggleStyle(.switch).controlSize(.small).fixedSize()
             .accessibilityIdentifier("news.collection")
-            .help("关闭后停止每日新闻的 AI 检索、订阅抓取和手动刷新。已收藏的资料会保留。")
+            .help(L("关闭后停止每日新闻的 AI 检索、订阅抓取和手动刷新。已收藏的资料会保留。"))
     }
 }
 
 struct DailyNewsPanel: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host: LifeHost
     let prefs: BriefPreferences
     let sections: [BriefSection]
@@ -27,7 +29,7 @@ struct DailyNewsPanel: View {
                     NewsSwitch(host:host)
                     Divider().frame(height:17).padding(.horizontal,4)
                 }
-                Button(showLibrary ? "返回新闻":"个人资料库"){showLibrary.toggle()}
+                Button(L(showLibrary ? "返回新闻":"个人资料库")){showLibrary.toggle()}
             }
             if showLibrary {
                 KnowledgeShelf(host:host)
@@ -41,13 +43,13 @@ struct DailyNewsPanel: View {
                                 .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                         }
                     } else {
-                        Text("采集已关闭").foregroundStyle(.secondary).font(.callout)
+                        Text(L("采集已关闭")).foregroundStyle(.secondary).font(.callout)
                     }
                     Spacer(minLength:4)
-                    Button("订阅设置"){host.settingsGroup="主题与来源";host.section = .settings}
+                    Button(L("订阅设置")){host.settingsGroup="主题与来源";host.section = .settings}
                     if prefs.collectsNews && !prefs.selection.isEmpty {
-                        Button{host.loadBrief(refresh:true)} label:{Label("刷新",systemImage:"arrow.clockwise")}
-                            .disabled(loading).help("重新检索，可能消耗额外的 API 用量")
+                        Button{host.loadBrief(refresh:true)} label:{Label(L("刷新"),systemImage:"arrow.clockwise")}
+                            .disabled(loading).help(L("重新检索，可能消耗额外的 API 用量"))
                             .accessibilityIdentifier("news.refresh")
                     }
                 }
@@ -109,6 +111,7 @@ struct DailyNewsPanel: View {
 }
 
 private struct NewsArticle:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @Environment(\.openURL) private var openURL
     let host:LifeHost
     let channel:String
@@ -135,14 +138,14 @@ private struct NewsArticle:View {
                     Text(story.title).font(.system(size:15,weight:.semibold)).lineLimit(3)
                     Image(systemName:"arrow.up.right").font(.caption).foregroundStyle(.tint)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain).help("打开原文 · "+(url.host ?? ""))
+            }.buttonStyle(.plain).help(L("打开原文 · "+(url.host ?? "")))
             if story.summary != story.title {
                 Text(story.summary).font(.system(size:14)).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
                     .textSelection(.enabled)
             }
             HStack(spacing:14) {
-                Button("原文",action:openStory)
-                Button(saved ? "已收藏":"收藏"){
+                Button(L("原文"),action:openStory)
+                Button(L(saved ? "已收藏":"收藏")){
                     Task {
                         await host.captureReference(ref,reading:false,origin:"每日新闻 · "+channel)
                         if host.planStore.state.capsules.contains(where:{$0.saved && $0.source.map(ReferenceShelf.identity)==identity}) {
@@ -150,7 +153,7 @@ private struct NewsArticle:View {
                         }
                     }
                 }.disabled(saved)
-                Button("加入阅读待办"){
+                Button(L("加入阅读待办")){
                     Task {
                         await host.captureReference(ref,reading:true,origin:"每日新闻")
                         if host.planStore.state.items.contains(where:{task in
@@ -158,17 +161,17 @@ private struct NewsArticle:View {
                         }) {host.noteNewsAction(story.id,action:.reading)}
                     }
                 }
-                Button("问小鲸"){
+                Button(L("问小鲸")){
                     host.noteNewsAction(story.id,action:.discuss)
                     host.drawer=true
                     host.assistant.showLocalRecord(story.title+"\n"+story.summary,reference:ref,forDiscussion:true)
-                }.help("把原文带入对话")
+                }.help(L("把原文带入对话"))
                 Spacer(minLength:0)
-                if read {Label("已读",systemImage:"checkmark").foregroundStyle(.secondary)}
+                if read {Label(L("已读"),systemImage:"checkmark").foregroundStyle(.secondary)}
                 else {
-                    Button("标为已读"){host.markRead(story.id,explicit:true)}
+                    Button(L("标为已读")){host.markRead(story.id,explicit:true)}
                         .accessibilityIdentifier("news.markRead")
-                        .help("主动读完计入阅读学习，每天最多两篇")
+                        .help(L("主动读完计入阅读学习，每天最多两篇"))
                 }
             }.buttonStyle(.link).font(.system(size:13,weight:.medium)).padding(.top,3)
         }

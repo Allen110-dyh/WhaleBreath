@@ -41,6 +41,7 @@ extension WeekRow {
 }
 
 struct BalanceRadarCard:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var store:PlanStore
     @ObservedObject private var prefs:LifePreferencesState
@@ -60,8 +61,8 @@ struct BalanceRadarCard:View {
         return VStack(alignment:.leading,spacing:12) {
             CardHeading(title:"本周五维雷达",symbol:"pentagon") {
                 if !lastGain.isEmpty {Text(lastGain).font(.system(size:13,weight:.semibold)).foregroundStyle(.tint)}
-                Button("周目标"){editingGoals=true}.accessibilityIdentifier("radar.goals")
-                Button{logging=selected ?? .research}label:{Label("补记",systemImage:"plus")}
+                Button(L("周目标")){editingGoals=true}.accessibilityIdentifier("radar.goals")
+                Button{logging=selected ?? .research}label:{Label(L("补记"),systemImage:"plus")}
                     .accessibilityIdentifier("radar.log")
             }
             Divider()
@@ -79,7 +80,7 @@ struct BalanceRadarCard:View {
             if let row=report.rows.first(where:{$0.domain==selected}) {
                 ruleDetail(row,report:report)
             } else {
-                Text("每项满分 20 分。点维度查看加分规则和每天的明细，空心点表示待记录。")
+                Text(L("每项满分 20 分。点维度查看加分规则和每天的明细，空心点表示待记录。"))
                     .font(.system(size:13)).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }
         }
@@ -107,12 +108,12 @@ struct BalanceRadarCard:View {
                 Text(report.rangeTitle).monospacedDigit().foregroundStyle(.secondary)
                 Spacer(minLength:5)
                 if report.possiblePoints>0 && report.rows.allSatisfy({$0.points==nil}) {
-                    Text("待记录 · 满分 \(report.possiblePoints)").font(.system(size:15,weight:.medium))
+                    Text(L("待记录 · 满分 \(report.possiblePoints)")).font(.system(size:15,weight:.medium))
                 } else if report.possiblePoints>0 {
-                    Text("已得").font(.system(size:13))
+                    Text(L("已得")).font(.system(size:13))
                     Text(WeekRow.amount(report.earnedPoints)).font(.system(size:25,weight:.semibold,design:.rounded)).monospacedDigit()
-                    Text("/ \(report.possiblePoints) 分").font(.system(size:14,weight:.medium))
-                } else {Text("仅记录")}
+                    Text(L("/ \(report.possiblePoints) 分")).font(.system(size:14,weight:.medium))
+                } else {Text(L("仅记录"))}
             }
             ForEach(report.rows){row in
                 Button {
@@ -124,7 +125,7 @@ struct BalanceRadarCard:View {
                             Text(row.domain.reviewTitle).font(.system(size:14,weight:.semibold))
                             Spacer(minLength:0)
                             let gained=row.points(on:report.todayIndex)
-                            if gained>0 {Text("今天 +"+WeekRow.amount(gained)).font(.system(size:12)).foregroundStyle(.secondary)}
+                            if gained>0 {Text(L("今天 +"+WeekRow.amount(gained))).font(.system(size:12)).foregroundStyle(.secondary)}
                             Text(row.points==nil ? row.scoreLabel:row.scoreLabel+" / 20").monospacedDigit()
                                 .foregroundStyle(row.domain.ink(scheme)).font(.system(size:14,weight:.semibold))
                             Image(systemName:selected==row.domain ? "chevron.up":"chevron.down")
@@ -149,16 +150,16 @@ struct BalanceRadarCard:View {
                         .foregroundStyle(row.domain.ink(scheme))
                 }
                 Spacer()
-                Button("补记这一项"){logging=row.domain}.buttonStyle(.link)
+                Button(L("补记这一项")){logging=row.domain}.buttonStyle(.link)
             }
             Text(row.ruleSummary).font(.system(size:14)).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
-            if row.records.isEmpty {Text("还没有确认记录。"+row.domain.recordExample+"后会计入。").foregroundStyle(.secondary)}
+            if row.records.isEmpty {Text(L("还没有确认记录。"+row.domain.recordExample+"后会计入。")).foregroundStyle(.secondary)}
             ForEach(Array(row.days.sorted(by:>)),id:\.self){i in
                 HStack(alignment:.firstTextBaseline) {
                     Text(LocalClock.day(report.dates[i],report.calendar).suffix(5)).monospacedDigit()
                     Text(row.recordNames(day:i)).frame(maxWidth:.infinity,alignment:.leading)
                     if row.goal != nil {
-                        Text("+"+WeekRow.amount(row.points(on:i))+" 分").monospacedDigit().foregroundStyle(row.domain.ink(scheme))
+                        Text(L("+"+WeekRow.amount(row.points(on:i))+" 分")).monospacedDigit().foregroundStyle(row.domain.ink(scheme))
                     }
                 }.font(.system(size:13))
             }
@@ -167,6 +168,7 @@ struct BalanceRadarCard:View {
 }
 
 private struct RadarPentagon:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let report:WeekProgress
     @Binding var selection:LifeDomain?
     @Environment(\.colorScheme) private var scheme
@@ -210,7 +212,7 @@ private struct RadarPentagon:View {
                 Button{selection = selection==row.domain ? nil:row.domain}label:{
                     VStack(spacing:1) {
                         Text(row.axisTitle).font(.system(size:13,weight:.semibold))
-                        Text(row.points==nil ? row.scoreLabel:row.scoreLabel+" 分")
+                        Text(L(row.points==nil ? row.scoreLabel:row.scoreLabel+" 分"))
                             .font(.system(size:13,weight:.medium)).monospacedDigit()
                     }.frame(width:84,height:40).contentShape(Rectangle())
                         .background(row.domain.ink(scheme).opacity(selection==row.domain ? 0.12:0),in:RoundedRectangle(cornerRadius:8))

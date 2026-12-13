@@ -42,7 +42,7 @@ mascot=function(i=p().theme){return p().avatar==='隐藏'?'':baseMascot(p().avat
 const settingNumber=(key,title,lo,hi,step=1)=>row(title,input('p.'+key,p()[key],'','number',`min="${lo}" max="${hi}" step="${step}"`));
 function themePicker(){
  const scheme=document.body.classList.contains('dark')?'Dark':'Light';
- return '<div class=themegrid>'+cats.map((name,i)=>`<button data-a="theme:${i}" class="theme-option ${p().theme===i?'selected':''}" aria-label="${name} · ${themes[i]}" aria-pressed="${p().theme===i}"><span class=theme-scene><img alt="" src="${NativeArt['theme'+scheme+i]}"></span><span>${name} · ${themes[i]}</span>${p().theme===i?'<i class=selected-mark>✓</i>':''}</button>`).join('')+'</div>';
+ return '<div class=themegrid>'+cats.map((name,i)=>`<button data-a="theme:${i}" class="theme-option ${p().theme===i?'selected':''}" aria-label="${name} · ${themes[i]}" aria-pressed="${p().theme===i}"><span class=theme-scene><img alt="" src="${NativeArt['theme'+scheme+i]}"></span><span>${AppI18n.translate(name,p().language)} · ${AppI18n.translate(themes[i],p().language)}</span>${p().theme===i?'<i class=selected-mark>✓</i>':''}</button>`).join('')+'</div>';
 }
 options=function(){
  const h=seg('set',settingsPages,settings);
@@ -50,12 +50,13 @@ options=function(){
  case 0:return h+card('主题',themePicker()+empty('选小猫会同步桌面伙伴。鲸娘陪你看今日和休息提醒，桌面保留上一只猫。')+
  option('dark','明暗模式',['跟随系统','浅色','深色'])+option('avatar','陪伴头像',['跟随主题','流体小鲸','隐藏'])+
  toggle('hideTaskbar','隐藏任务栏图标')+toggle('startDashboard','启动时打开主窗口')+toggle('armed','启动时开始陪伴')+toggle('startup','登录时启动')+toggle('motion','动态效果'),'','设置')+
+ card('',option('language','界面语言',[['zh','中文'],['en','English']])+empty('更改语言不会翻译或改写你的计划、笔记和对话。'),'','设置')+
  card('桌面小猫',option('pet','出现时机',['常驻','仅休息','隐藏'])+row('选择小猫',btn('catPicker','换只猫'))+
  settingNumber('petSize','大小 %',80,125,5)+toggle('showPetTools','常显互动按钮')+toggle('petSound','小猫声音')+settingNumber('catVolume','小猫音量 %',0,100)+
  empty('点鼻子听猫叫，摸头听呼噜，拖动身体换位置。右键打开换猫面板。')+row('位置',btn('resetPet','移回右下角')),'','星')+
  card('天气与数据',row('天气城市',btn('city',esc(p().city||'搜索城市')))+row('日程与健康记录',btn('calendarImport','导入日历')+btn('workout','导入运动')),'','日');
- case 1:return h+card('每天 00:00–09:00 静音',row(Date.now()<p().quietTo?'当前临时静音中':'按本机时间执行',btn('mute',Date.now()<p().quietTo?'结束临时静音':'安静到早上'))+
- toggle('speak','日程语音提醒和定时播报')+toggle('careSpeak','休息时语音提醒喝水、护眼等')+toggle('reply','朗读小鲸的回答')+toggle('continuous','连续对话，答完后再听一句'),'','麦')+
+ case 1:return h+card('定时静音',row(Date.now()<p().quietTo?'当前临时静音中':'按本机时间执行',btn('mute',Date.now()<p().quietTo?'结束临时静音':'临时静音'))+
+ toggle('quietEnabled','启用定时静音')+timeField('quietStart','开始')+timeField('quietEnd','结束')+empty('静音优先于闹钟、语音播报、提示音和小猫叫声；文字提醒保留。')+empty('支持跨夜；开始和结束相同表示全天静音。临时静音独立生效。')+toggle('speak','日程语音提醒和定时播报')+toggle('careSpeak','休息时语音提醒喝水、护眼等')+toggle('reply','朗读小鲸的回答')+toggle('continuous','连续对话，答完后再听一句'),'','麦')+
  card('语音输入',option('recordKey','全局录音　'+esc(hotkeys.mic||''),['Ctrl+Shift+R','Ctrl+Alt+R','Ctrl+Shift+Space','关闭'])+option('paletteKey','指令条　'+esc(hotkeys.palette||''),['Ctrl+Shift+K','Ctrl+Alt+K','Alt+Shift+Space','关闭'])+
  toggle('automaticVoice','停顿后自动发送')+settingNumber('pauseSeconds','等候停顿（秒）',1,10,.5)+row('默认等候 3.5 秒，可随时手动发送',btn('resetTiming','恢复默认'))+
  toggle('bargeIn','语音对话中允许说「暂停播报」或「下一条」'),'','麦')+
@@ -102,7 +103,7 @@ function memoryCard(){
  let rows='';
  for(const [title,filter] of [['个人资料与边界',x=>x.pinned||['profile','boundary'].includes(x.category)],['对话里记下的事',x=>!x.pinned&&!['profile','boundary'].includes(x.category)&&x.source!=='行为学习'],['习惯观察',x=>!x.pinned&&x.source==='行为学习']]){
   const list=(db.memory||[]).filter(filter);if(!list.length)continue;
-  rows+='<h3>'+title+'</h3>'+list.map(x=>row('<p>'+esc(x.content)+'</p><small>'+esc(kinds[x.category]||x.category)+' · '+esc(x.source)+'</small>',bare('editMemory:'+x.id,'编辑')+bare('pinMemory:'+x.id,x.pinned?'解锁':'锁定')+bare('removeMemory:'+x.id,'删除'))).join('');
+  rows+='<h3>'+title+'</h3>'+list.map(x=>row('<p>'+userText(x.content)+'</p><small>'+esc(kinds[x.category]||x.category)+' · '+esc(x.source)+'</small>',bare('editMemory:'+x.id,'编辑')+bare('pinMemory:'+x.id,x.pinned?'解锁':'锁定')+bare('removeMemory:'+x.id,'删除'))).join('');
  }
  return card('记忆本',rows||empty('有特别的时间偏好，可以在这里记下。'),btn('editMemory','记一条'),'书');
 }
@@ -117,7 +118,7 @@ function routineEditor(id){
  field('每天',input('time',a.time,'','time','required'))+box('enabled','开启提醒',a.enabled)+box('voice','语音念出',a.voice)+field('提醒内容',area('prompt',a.prompt||'')),'保存',f=>change('已保存定时习惯',()=>{Object.assign(a,f,{enabled:!!f.enabled,voice:!!f.voice});if(!db.routines.some(x=>x.id===a.id))db.routines.push(a)}),id?bare('dropRoutine:'+id,'移除'):'');
 }
 function routinesDialog(){
- dialog('定时任务',DesktopAutomation.routines(db).map(x=>row(esc(x.time+' '+x.title),btn('routine:'+x.id,'编辑'))).join('')+btn('habitEditor','添加习惯'));
+ dialog('定时任务',DesktopAutomation.routines(db).map(x=>row(userText(x.time+' '+x.title),btn('routine:'+x.id,'编辑'))).join('')+btn('habitEditor','添加习惯'));
 }
 const uiRun=run;
 run=async function(name,el){
@@ -179,7 +180,7 @@ briefing=function(){
  if(showLibrary)return originalBriefing();
  const parts=DesktopBrief.build(db,brief===1),list=DesktopBrief.newsOrder(db),read=db.news.filter(x=>db.newsRead.includes(x.url));
  return card('早晚报','<div class=bar>'+seg('brief',['早报','晚报'],brief)+'<div class=row>'+bare('set:2','播报设置')+primary('readBrief',ico('播')+'收听')+'</div></div>'+
- '<div class=brief-parts>'+parts.map(x=>'<article><small>'+esc(x.title)+'</small><p>'+esc(x.text)+'</p></article>').join('')+'</div>'+
+ '<div class=brief-parts>'+parts.map(x=>'<article><small>'+userText(x.title)+'</small><p>'+userText(x.text)+'</p></article>').join('')+'</div>'+
  (brief===1?btn('carry','顺延未完成的事项'):''),'','早晚报')+
  card('每日新闻','<div class=bar>'+toggle('news','自动采集')+bare('set:2','调整主题与来源')+'</div>'+
  (p().news?newsList(list.slice(0,3))+(list.length>3?'<details class=news-more><summary>更多资讯 · '+(list.length-3)+'</summary>'+newsList(list.slice(3))+'</details>':'')+
@@ -196,7 +197,7 @@ landscape=function(i){
 let showTodayDone=false;
 home=function(){
  const d=today(),g=now().getHours(),report=CrossPlatform.overview(db,now(),Whale),lead=report.lead;
- const hero='<div class=hero>'+landscape(p().theme)+'<div><strong>'+now().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})+'</strong><h1>'+(g<6?'夜深了':g<11?'早上好':g<14?'中午好':g<18?'下午好':'晚上好')+'</h1><div class="row wrap">'+btn('mode','<span id=mode></span>','status')+(db.weather?.day===d?'<span class=weather>'+esc(db.weather.text)+'</span>':bare('city','选择天气城市'))+'</div></div>'+mascot()+'</div>';
+ const hero='<div class=hero>'+landscape(p().theme)+'<div><strong>'+now().toLocaleDateString(p().language==='en'?'en-US':'zh-CN',{month:'long',day:'numeric',weekday:'long'})+'</strong><h1>'+(g<6?'夜深了':g<11?'早上好':g<14?'中午好':g<18?'下午好':'晚上好')+'</h1><div class="row wrap">'+btn('mode','<span id=mode></span>','status')+(db.weather?.day===d?'<span class=weather>'+userText(db.weather.text)+'</span>':bare('city','选择天气城市'))+'</div></div>'+mascot()+'</div>';
  const search='<div class=search>'+ico('搜')+'<input id=quick placeholder="搜索、记待办或问小鲸" value="'+esc(query)+'"><div class=row id=qbtn>'+quickBtns()+'</div>'+primary('mic',ico('麦'))+'</div><div id=results hidden></div>';
  let context='';
  if(p().activity&&p().attention&&p().learn==='自适应'&&p().coaching&&p().sprintUntil<Date.now()&&live.mode==='频繁切换')context=card('',row('最近切换较多，先收拢到眼前这一步。',lead?btn('edit:'+lead.id,'查看任务'):bare('plan:0','待办清单')));
@@ -206,13 +207,13 @@ home=function(){
  const left=card('今日聚焦',(lead?'<small class=accent>'+report.phase+'</small>':empty(report.phase))+
  rows.map(x=>task(x,x.date||d,true)).join('')+
  (lead&&!lead.date?bare('placeOne:'+lead.id,'排进空档'):'')+
- (proposal.length?'<div class=next-plan><div class=bar><b>明天预排</b>'+bare('schedule:tomorrow','查看建议')+'</div>'+proposal.map(t=>'<p>'+t.time+'–'+hh(minute(t.time)+t.minutes)+'　'+esc(t.title)+'</p>').join('')+'</div>':'')+
+ (proposal.length?'<div class=next-plan><div class=bar><b>明天预排</b>'+bare('schedule:tomorrow','查看建议')+'</div>'+proposal.map(t=>'<p>'+t.time+'–'+hh(minute(t.time)+t.minutes)+'　'+userText(t.title)+'</p>').join('')+'</div>':'')+
  '<div class=bar>'+bare('todayDone','已完成 '+report.finished.length+'　未排期 '+report.unplaced)+bare('edit',ico('加')+'新建')+'</div>'+
  (showTodayDone?report.finished.map(t=>task(t,d,true)).join(''):'')+
  '<div class=quick-note><input id=todayQuick placeholder="快速记一件事">'+bare('todayAdd','添加')+'</div>',bare('plan:1','打开计划'),'计划');
  const headlines=DesktopBrief.newsOrder(db).slice(0,4);
- const right=card('早晚报',(headlines.length?headlines.map(x=>'<div class=headline><small class=accent>'+esc(x.topic||'资讯')+'</small>'+bare('original:'+x.id,esc(x.title)+' ↗')+'</div>').join(''):empty(p().news?'暂时没有新资讯':'每日新闻已关闭'))+
- '<div class=grow></div>'+bare('readBrief',(g<9||p().quietTo>Date.now()?'查看':'收听')+(g>=18||g<6?'晚报':'早报')),bare('tab:2','打开早晚报'),'早晚报');
+ const right=card('早晚报',(headlines.length?headlines.map(x=>'<div class=headline><small class=accent>'+esc(x.topic||'资讯')+'</small>'+bare('original:'+x.id,userText(x.title)+' ↗')+'</div>').join(''):empty(p().news?'暂时没有新资讯':'每日新闻已关闭'))+
+ '<div class=grow></div>'+bare('readBrief',(Whale.quiet(p(),now())||p().quietTo>Date.now()?'查看':'收听')+(g>=18||g<6?'晚报':'早报')),bare('tab:2','打开早晚报'),'早晚报');
  const controls=card('', '<div class=two><div><div class=bar><b id=worktime></b>'+btn('focus','<span id=focusText></span>')+'</div><div class=progress><i id=workbar></i></div></div><div><div class=bar><b>喝水 '+tally('water')+' / '+p().water+' 杯</b>'+btn('log:water','记一杯')+'</div><div class=progress><i style="width:'+Math.min(100,tally('water')/p().water*100)+'%"></i></div></div></div>'+
  '<div class=bar style="margin-top:12px">'+bare('set:3','查看与调整作息提醒')+bare('rest',live.remaining>0?'提前结束':'现在休息')+'</div>');
  return hero+search+context+(db.dates.length?dateCards():'')+'<div class="two today-pair">'+left+right+'</div>'+controls+(!db.dates.length?dateCards():'');
@@ -299,7 +300,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(db)
 
 let voiceReading=null,voiceWaiting=[];
 readAloud=function(text,briefing=false,automatic=false){
- if(now().getHours()<9||p().quietTo>Date.now())return toast('静音时段，保留文字');
+ if(Whale.quiet(p(),now())||p().quietTo>Date.now())return toast('静音时段，保留文字');
  const parts=String(text).split(/\n+/).map(DesktopBrief.clean).filter(x=>/[\p{L}\p{N}]/u.test(x));
  if(!parts.length)return;
  const kind=briefing?'brief':automatic?'reminder':chatOpen&&p().reply?'reply':'user';
@@ -369,7 +370,7 @@ task=function(t,d=t.date||today(),compact=false){
  let row=listTask(t,d,compact);
  const marker=bare('edit:'+t.id,ico('笔'),'编辑'+t.title);
  row=row.replace(marker,bare('starTask:'+t.id,t.star?'★':'☆','标星')+marker);
- if(t.steps?.length&&!completed(t,d))row='<div class=task-with-steps>'+row+'<div class=subtasks>'+t.steps.map((step,i)=>'<button type=button class=bare data-a="stepTask:'+t.id+':'+i+'" aria-pressed="'+!!step.date+'"><span class=small-check>'+(step.date?'✓':'')+'</span><span style="'+(step.date?'text-decoration:line-through;opacity:.65':'')+'">'+esc(step.title)+'</span></button>').join('')+'</div></div>';
+ if(t.steps?.length&&!completed(t,d))row='<div class=task-with-steps>'+row+'<div class=subtasks>'+t.steps.map((step,i)=>'<button type=button class=bare data-a="stepTask:'+t.id+':'+i+'" aria-pressed="'+!!step.date+'"><span class=small-check>'+(step.date?'✓':'')+'</span><span style="'+(step.date?'text-decoration:line-through;opacity:.65':'')+'">'+userText(step.title)+'</span></button>').join('')+'</div></div>';
  return row;
 };
 const detailRun=run;
@@ -490,13 +491,13 @@ messageList=function(){
   const buttons=m.user?'':'<div class=row>'+bare('speak:'+m.id,'朗读')+bare('copy:'+m.id,'复制')+(m.undoID&&!m.reversed?bare('undoMessage:'+m.id,'撤销本次'):'')+'</div>';
   const cards=(m.cards||[]).map(snapshot=>{
    const current=db.tasks.find(t=>t.id===snapshot.id);
-   if(!current)return '<div class=removed-card>'+esc(snapshot.title)+' · 已移除</div>';
+   if(!current)return '<div class=removed-card>'+userText(snapshot.title)+' · 已移除</div>';
    return '<div class=chat-task-card>'+task(current,current.date||today(),true)+'</div>';
   }).join('');
   const projects=(m.projects||[]).map(id=>{
-   const project=db.projects.find(p=>p.id===id);return project?'<div class=chat-task-card><div class=bar><b>'+esc(project.title)+'</b>'+bare('jumpProject:'+id,'打开课题')+'</div>'+Whale.goalRows(project.goals).slice(0,4).map(x=>'<p><small>'+esc(x.timing)+'</small> '+esc(x.body)+'</p>').join('')+'</div>':'';
+   const project=db.projects.find(p=>p.id===id);return project?'<div class=chat-task-card><div class=bar><b>'+userText(project.title)+'</b>'+bare('jumpProject:'+id,'打开课题')+'</div>'+Whale.goalRows(project.goals).slice(0,4).map(x=>'<p><small>'+esc(x.timing)+'</small> '+esc(x.body)+'</p>').join('')+'</div>':'';
   }).join('');
-  return '<div class="bubble '+(m.user?'you':'')+'">'+esc(m.text)+(m.reversed?'<small> · 已撤销</small>':'')+buttons+'</div>'+cards+projects;
+  return '<div class="bubble '+(m.user?'you':'')+'">'+userText(m.text)+(m.reversed?'<small> · 已撤销</small>':'')+buttons+'</div>'+cards+projects;
  }).join('');
 };
 function reversedField(current,before,after){

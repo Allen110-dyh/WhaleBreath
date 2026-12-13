@@ -2,9 +2,11 @@ on run argv
     set commandName to item 1 of argv
     set ownedID to item 2 of argv
     set quietUntil to (item 3 of argv) as integer
+    set quietStart to (item 5 of argv) as integer
+    set quietEnabled to (item 6 of argv) is "true"
     set transitionLead to (item 4 of argv) as integer
     if commandName is "auto" or commandName is "play" then
-        if not my canBeginPlayback(quietUntil, transitionLead) then return "quiet"
+        if not my canBeginPlayback(quietStart, quietUntil, quietEnabled, transitionLead) then return "quiet"
     end if
     try
         if commandName is "end" or commandName is "pause" or commandName is "status" then
@@ -35,7 +37,7 @@ on run argv
                 on error
                     return "select"
                 end try
-                if not my canBeginPlayback(quietUntil, transitionLead) then return "quiet"
+                if not my canBeginPlayback(quietStart, quietUntil, quietEnabled, transitionLead) then return "quiet"
                 play
                 repeat 8 times
                     if player state is playing then exit repeat
@@ -43,7 +45,7 @@ on run argv
                 end repeat
                 if player state is not playing then return "select"
                 set playingID to persistent ID of current track as text
-                if not my canBeginPlayback(quietUntil, 0) then
+                if not my canBeginPlayback(quietStart, quietUntil, quietEnabled, 0) then
                     if playingID is trackID then pause
                     return "quiet"
                 end if
@@ -58,7 +60,15 @@ on run argv
     end try
 end run
 
-on canBeginPlayback(quietUntil, transitionLead)
+on canBeginPlayback(quietStart, quietUntil, quietEnabled, transitionLead)
     set clockTime to time of (current date)
-    return clockTime >= quietUntil and clockTime < (86400 - transitionLead)
+    if not quietEnabled then return true
+    if quietStart is quietUntil then return false
+    set finishTime to (clockTime + transitionLead) mod 86400
+    if quietStart < quietUntil then
+        if clockTime >= quietStart and clockTime < quietUntil then return false
+        return not (finishTime >= quietStart and finishTime < quietUntil)
+    end if
+    if clockTime >= quietStart or clockTime < quietUntil then return false
+    return not (finishTime >= quietStart or finishTime < quietUntil)
 end canBeginPlayback

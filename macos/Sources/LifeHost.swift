@@ -330,8 +330,10 @@ struct RestPresentation: Equatable {
         self.simulatedActivity=simulatedActivity
         self.engine=engine
         self.planStore=planStore
+        QuietHours.configure(engine.p.quietSchedule)
         self.foreground=ForegroundHistory(directory:store.planDirectory)
         super.init()
+        AppStrings.configure(engine.p.language)
         connectVoice()
         appearance = life.appearance
         themeState.selected = life.theme
@@ -468,12 +470,17 @@ struct RestPresentation: Equatable {
             })
         }
         scheduleQuietTransition()
+        updateLanguage()
+    }
+    func refreshQuietPolicy(){
+        scheduleQuietTransition()
+        if silent(){stopSpeech();cues.stop();catSounds.stop();whiteNoise?.stop();music.setQuiet(true)}
+        requestTick(urgent:true)
     }
     private func scheduleQuietTransition() {
         quietTimer?.invalidate()
         let date=Date()
-        let clock=QuietHours.contains(date.timeIntervalSince1970,calendar:engine.cal) ? QuietHours.end:QuietHours.start
-        guard let boundary=LocalClock.next(clock,rule:"daily",after:date,cal:engine.cal) else{return}
+        guard let boundary=engine.p.quietSchedule.nextBoundary(after:date,calendar:engine.cal) else{return}
         let timer=Timer(fire:boundary,interval:0,repeats:false){[weak self] _ in
             Task{@MainActor in self?.requestTick(urgent: true);self?.scheduleQuietTransition()}
         }
@@ -652,7 +659,7 @@ struct RestPresentation: Equatable {
 
     func report(_ text:String) {
         undoSetting=nil
-        toastUndo=nil;toast=text;toastTimer?.cancel()
+        toastUndo=nil;toast=L(text);toastTimer?.cancel()
         toastTimer=Task{try? await Task.sleep(nanoseconds:3_500_000_000);if !Task.isCancelled {toast=""}}
     }
     func reportPlanChange(_ message:String,undo:UUID?) {
@@ -663,6 +670,7 @@ struct RestPresentation: Equatable {
         modal==nil && overlay==nil && !sensorSession.sleeping && sensorSession.locked != true && !sensorSession.displayOff
     }
     func changed() {
+        applyRuntimePreferences()
         if preferencesState.settings.workMinutes != settings.workMinutes,engine.s.due==nil,engine.s.restStart==nil {
             engine.data.session.cycleMinutes=nil
         }
@@ -725,7 +733,7 @@ struct RestPresentation: Equatable {
         } else {
             Task {
                 await changeWeek("已确认这次休息") { state in
-                    _=try HabitLedger.record(title:"确认离席休息",key:"confirmedRest",domain:.joy,minutes:nil,
+                    _=try HabitLedger.record(title:L("确认离席休息"),key:"confirmedRest",domain:.joy,minutes:nil,
                                              at:Date(timeIntervalSince1970:observation.ended),in:&state)
                 }
             }
@@ -736,7 +744,7 @@ struct RestPresentation: Equatable {
         stopSpeech()
         guard !reading,!silent(),!assistant.busy else{return}
         let text=message.spokenReply(now:Date(),calendar:engine.cal)
-        speech.play([SpokenPart(id:message.id,title:"小鲸",text:text)],replyFinished:{})
+        speech.play([SpokenPart(id:message.id,title:L("小鲸"),text:text)],replyFinished:{})
     }
     func editLife(_ mutate:(inout LifeSettings)->Void) {
         let previous = life
@@ -1081,7 +1089,7 @@ struct RestPresentation: Equatable {
         voiceContinuous=false
         guard !silent(),!stopped else{return}
         let reply=message.spokenReply(now:Date(),calendar:engine.cal)
-        speech.play([SpokenPart(id:message.id,title:"小鲸",text:reply)]) { [weak self] in
+        speech.play([SpokenPart(id:message.id,title:L("小鲸"),text:reply)]) { [weak self] in
             guard let self,followUp,settings.continuousVoice,!silent(),!assistant.busy,!voice.active,!stopped else{return}
             mic()
         }
@@ -1635,7 +1643,7 @@ struct RestPresentation: Equatable {
     func playCue(_ name:String) {
         guard simulatedActivity == nil,!silent(),speech.current == nil,!voice.active else{return}
         catSounds.stop()
-        let deadline=LocalClock.next(QuietHours.start,rule:"daily",after:Date(),cal:engine.cal)
+        let deadline=engine.p.quietSchedule.nextStart(after:Date(),calendar:engine.cal)
         cues.play(name,volume:engine.p.volume,mutedTest:false,endingBefore:deadline){[weak self] in
             guard let self else{return false}
             return !self.silent() && self.speech.current == nil && !self.voice.active
@@ -1697,7 +1705,7 @@ struct RestPresentation: Equatable {
                 engine.finish(moved:action=="moved",at:t)
                 if action=="finish" {
                     await changeWeek("已确认休息") {state in
-                        _=try HabitLedger.record(title:"完成休息",key:"confirmedRest",domain:.joy,minutes:nil,
+                        _=try HabitLedger.record(title:L("完成休息"),key:"confirmedRest",domain:.joy,minutes:nil,
                                                  at:Date(timeIntervalSince1970:t),in:&state)
                     }
                 }
@@ -1766,14 +1774,14 @@ struct RestPresentation: Equatable {
         let paused=engine.inactivity.suspendPrompts || ["uncertain","away","off"].contains(engine.presence.key)
         if !paused,let rest=engine.s.restStart,let end=engine.s.restEnd {
             if end<=t {
-                present(RestPresentation(id:"end-\(rest)",kind:.rest,title:"休息时间已到",
+                present(RestPresentation(id:"end-\(rest)",kind:.rest,title:L("休息时间已到"),
                     text:"按实际情况记录这次休息，继续下一轮。",at:end))
                 return
             }
             let batch=careFor(.rest(rest),at:t,sample:sample)
             let instruction=engine.s.breakInstruction ?? engine.restIdea(at:rest)?.text ?? "松一松肩，慢慢呼吸。"
             let text=batch.map{[engine.s.breakInstruction,$0.text].compactMap{$0}.joined(separator:" ")} ?? instruction
-            present(RestPresentation(id:"rest-\(rest)",kind:.rest,title:"歇一会儿",text:text,at:end,care:batch?.items ?? []))
+            present(RestPresentation(id:"rest-\(rest)",kind:.rest,title:L("歇一会儿"),text:text,at:end,care:batch?.items ?? []))
             if let batch {speakCareOnce(batch,at:t)}
             return
         }
@@ -1836,7 +1844,7 @@ struct RestPresentation: Equatable {
         let step=AttentionHint.nextStep(in:agenda,now:now)
         let count=engine.attention.snapshot(totals).recentChanges
         let hint=RestPresentation(id:"switch-\(Int(t))",kind:.attention,
-                                  title:"近两分钟切换了 \(count) 次",text:step,at:t)
+                                  title:L("近两分钟切换了 \(count) 次"),text:step,at:t)
         engine.attention.acknowledgeNudge()
         totals.nudges+=1;totals.lastNudge=t
         engine.data.days[day,default:DayLog()].attention=totals

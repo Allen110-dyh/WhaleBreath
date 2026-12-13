@@ -53,6 +53,7 @@ extension LifeHost {
 }
 
 struct DayDraftView:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let draft:DayDraft
     @ViewState private var saving=false
@@ -63,7 +64,7 @@ struct DayDraftView:View {
                     .font(.system(size:14,weight:.semibold)).foregroundStyle(.tint)
                 Spacer(minLength:0)
                 if host.planStore.state.autonomy.executionMode != .adviseOnly {
-                    Button("一键排入"){
+                    Button(L("一键排入")){
                         guard !saving else{return}
                         saving=true
                         Task {await host.acceptDayDraft(draft);saving=false}
@@ -83,11 +84,11 @@ struct DayDraftView:View {
                             Spacer(minLength:0)
                             if row.starred || row.priority==1 {Image(systemName:"star.fill").font(.caption).foregroundStyle(.orange)}
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).help("编辑原待办 · "+row.title)
+                    }.buttonStyle(.plain).help(L("编辑原待办 · "+row.title))
                 }
             }
-            Text(host.canPlanAutomatically ? "小鲸会根据最新空档自动安排，也可提前采用。" :
-                 draft.calendarIncluded ? "已避开固定安排和已同步的日历。":"根据已知日程预排，采用后生效。")
+            Text(L(host.canPlanAutomatically ? "小鲸会根据最新空档自动安排，也可提前采用。" :
+                 draft.calendarIncluded ? "已避开固定安排和已同步的日历。":"根据已知日程预排，采用后生效。"))
                 .font(.system(size:12)).foregroundStyle(.secondary)
         }.padding(11).background(Color.accentColor.opacity(0.065),in:RoundedRectangle(cornerRadius:12))
     }

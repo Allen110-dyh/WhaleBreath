@@ -59,6 +59,7 @@ private final class CatChoiceContent:NSHostingView<CatPickerView> {
 }
 
 struct CatPortraits:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let current:CatCoat
     var reveal=false
@@ -88,6 +89,7 @@ struct CatPortraits:View {
 }
 
 struct CatAudioSettings:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var preferences:LifePreferencesState
     @ObservedObject private var rhythm:LifeRhythmState
@@ -95,20 +97,21 @@ struct CatAudioSettings:View {
     var body:some View {
         let value=preferences.life.desktopCat ?? CatPreferences()
         HStack(spacing:10) {
-            Toggle("互动声音",isOn:Binding(get:{value.sounds != false},set:{enabled in
+            Toggle(L("互动声音"),isOn:Binding(get:{value.sounds != false},set:{enabled in
                 host.configureCat{$0.sounds=enabled}
             })).fixedSize()
             Image(systemName:"speaker.wave.1").foregroundStyle(.secondary)
             Slider(value:Binding(get:{value.soundLevel},set:{level in host.configureCat{$0.volume=level}}),in:0...1,step:0.01)
-                .disabled(value.sounds == false).accessibilityLabel("小猫音量").frame(maxWidth:135)
+                .disabled(value.sounds == false).accessibilityLabel(L("小猫音量")).frame(maxWidth:135)
             Text("\(Int((value.soundLevel*100).rounded()))%").monospacedDigit().frame(width:42)
             Spacer(minLength:0)
-            Text(rhythm.quiet ? "静音中 · 只做动作":"仅互动时发声").foregroundStyle(.secondary).fixedSize()
+            Text(L(rhythm.quiet ? "静音中 · 只做动作":"仅互动时发声")).foregroundStyle(.secondary).fixedSize()
         }.font(.system(size:13))
     }
 }
 
 private struct CatPickerView:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var preferences:LifePreferencesState
     @ObservedObject private var companion:CatCompanion
@@ -119,11 +122,11 @@ private struct CatPickerView:View {
         let showing=prefs.visibility == .desktop || enabled
         return VStack(alignment:.leading,spacing:11) {
             HStack {
-                Label("换只猫",systemImage:"pawprint.fill").font(.system(size:17,weight:.semibold))
+                Label(L("换只猫"),systemImage:"pawprint.fill").font(.system(size:17,weight:.semibold))
                 Spacer()
                 Button {host.catPicker.close()}label:{
                     Image(systemName:"xmark.circle.fill").font(.system(size:19)).foregroundStyle(.secondary).frame(width:26,height:26)
-                }.buttonStyle(.plain).accessibilityLabel("关闭换猫面板")
+                }.buttonStyle(.plain).accessibilityLabel(L("关闭换猫面板"))
             }
             CatPortraits(host:host,current:prefs.coat,reveal:true)
             Text(enabled ? prefs.coat.manner:showing ? "小猫暂时收起。会议、影音或录音结束后会显示你的选择。":"已选"+prefs.coat.name+"。可点击「显示到桌面」，也可以保留出现时机。")
@@ -136,7 +139,7 @@ private struct CatPickerView:View {
                     } label:{
                         VStack(spacing:4){
                             Image(systemName:wake ? "sun.max":action.symbol).font(.system(size:16))
-                            Text(wake ? "叫醒":action.rawValue).font(.system(size:12,weight:.medium))
+                            Text(L(wake ? "叫醒":action.rawValue)).font(.system(size:12,weight:.medium))
                         }.frame(maxWidth:.infinity).frame(height:52)
                             .background(Color.accentColor.opacity(action == .meow ? 0.16:0.065),in:RoundedRectangle(cornerRadius:10))
                             .contentShape(Rectangle())
@@ -146,14 +149,14 @@ private struct CatPickerView:View {
             Divider()
             CatAudioSettings(host:host)
             HStack{
-                Button("移回右下角"){host.configureCat{$0.x=nil;$0.y=nil}}
-                Button("仅休息时出现"){host.configureCat{$0.visibility = .breaks};host.catPicker.close()}
+                Button(L("移回右下角")){host.configureCat{$0.x=nil;$0.y=nil}}
+                Button(L("仅休息时出现")){host.configureCat{$0.visibility = .breaks};host.catPicker.close()}
                 Spacer()
-                Button(showing ? "隐藏小猫":"显示到桌面"){
+                Button(L(showing ? "隐藏小猫":"显示到桌面")){
                     host.configureCat{$0.visibility=showing ? .hidden:.desktop}
                     if showing {host.catPicker.close()}
                 }
-                Button("完成"){host.catPicker.close()}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
+                Button(L("完成")){host.catPicker.close()}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
             }.font(.system(size:13))
         }.padding(.horizontal,18).frame(width:532,height:360)
          .background(.thickMaterial,in:RoundedRectangle(cornerRadius:19,style:.continuous))

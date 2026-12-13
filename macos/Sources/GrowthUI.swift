@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct GrowthSpace: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @ObservedObject var host:LifeHost
     @ObservedObject private var voice:VoiceInput
     @ViewState private var notes=""
@@ -21,11 +22,11 @@ struct GrowthSpace: View {
         let weather=host.life.cachedWeather.flatMap{Date().timeIntervalSince1970-$0.at<5400 ? $0:nil}
         return VStack(alignment:.leading,spacing:8) {
             CardHeading(title:"今天的护肤",symbol:"sparkles") {
-                Button("调整循环"){host.showCareOptions=true;host.settingsGroup="健康与作息";host.section = .settings}
+                Button(L("调整循环")){host.showCareOptions=true;host.settingsGroup="健康与作息";host.section = .settings}
             }
-            Text("晨间 · "+skin.morning)
+            Text(L("晨间 · "+skin.morning))
             Text(GrowthPlan.uvText(weather?.uvIndex)).font(.callout).foregroundStyle(.secondary)
-            Text("晚间 · "+skin.eveningStep(on:Date(),calendar:host.engine.cal))
+            Text(L("晚间 · "+skin.eveningStep(on:Date(),calendar:host.engine.cal)))
         }.lifeCard(fillRow:true)
     }
     var exercises:some View {
@@ -42,16 +43,16 @@ struct GrowthSpace: View {
     var diary:some View {
         VStack(alignment:.leading,spacing:10) {
             CardHeading(title:"睡前微日记",symbol:"moon.stars") {EmptyView()}
-            TextField("今天想留下哪一件事？",text:$notes,axis:.vertical).lineLimit(2...4)
+            TextField(L("今天想留下哪一件事？"),text:$notes,axis:.vertical).lineLimit(2...4)
             if host.diaryStarted != nil && voice.active {
                 Text(voice.words.isEmpty ? voice.status:voice.words).font(.callout).foregroundStyle(.secondary)
             }
             HStack {
-                Button(host.diaryStarted != nil && voice.active ? "完成录入":"说一分钟") {
+                Button(L(host.diaryStarted != nil && voice.active ? "完成录入":"说一分钟")) {
                     if host.diaryStarted != nil && voice.active {host.endDiary()}
                     else {host.startDiary()}
                 }
-                Button("保存文字"){
+                Button(L("保存文字")){
                     host.saveDiary(notes);notes=""
                 }.disabled(notes.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
@@ -71,6 +72,7 @@ private struct DrillSheetState: Identifiable {
 }
 
 private struct GrowthGuide: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let drill:GrowthDrill
     @Environment(\.dismiss) private var dismiss
@@ -85,16 +87,16 @@ private struct GrowthGuide: View {
                 let phase=elapsed%19
                 let instruction=phase<4 ? "吸气":phase<11 ? "轻轻停留":"缓慢呼气"
                 VStack(alignment:.leading,spacing:8){
-                    Text(elapsed>=drill.seconds ? "这一轮结束了":drill.breathing ? instruction:"慢慢来")
+                    Text(L(elapsed>=drill.seconds ? "这一轮结束了":drill.breathing ? instruction:"慢慢来"))
                         .font(.headline)
                     ProgressView(value:Double(min(elapsed,drill.seconds)),total:Double(drill.seconds))
-                    Text("\(max(0,drill.seconds-elapsed)) 秒").monospacedDigit().foregroundStyle(.secondary)
+                    Text(L("\(max(0,drill.seconds-elapsed)) 秒")).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
             HStack {
                 Spacer()
-                Button("关闭"){dismiss()}.keyboardShortcut(.cancelAction)
-                Button("已完成并记录"){
+                Button(L("关闭")){dismiss()}.keyboardShortcut(.cancelAction)
+                Button(L("已完成并记录")){
                     saving=true
                     Task {
                         let stamp=Date()
@@ -112,6 +114,7 @@ private struct GrowthGuide: View {
 }
 
 struct GrowthSettings:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @ObservedObject var host:LifeHost
     @ViewState private var morning=""
     @ViewState private var cycle=""
@@ -125,10 +128,10 @@ struct GrowthSettings:View {
             routine(.skinEvening,"晚间护肤")
             routine(.miniDiary,"睡前微日记")
             routine(.weeklyReflection,"周日晚间复盘")
-            TextField("晨间步骤",text:$morning)
-            TextField("晚间循环，每天一行",text:$cycle,axis:.vertical).lineLimit(3...5)
-            DatePicker("循环第 1 天",selection:$anchor,displayedComponents:.date)
-            Button("保存护肤循环"){
+            TextField(L("晨间步骤"),text:$morning)
+            TextField(L("晚间循环，每天一行"),text:$cycle,axis:.vertical).lineLimit(3...5)
+            DatePicker(L("循环第 1 天"),selection:$anchor,displayedComponents:.date)
+            Button(L("保存护肤循环")){
                 let steps=cycle.split(whereSeparator:\.isNewline).map(String.init)
                 host.changePlan("调整护肤循环"){state in
                     var growth=state.growth ?? GrowthState(),skin=growth.skin ?? SkinCycle(anchor:anchor)
@@ -140,21 +143,21 @@ struct GrowthSettings:View {
                 }
             }
             HStack{
-                Picker("动作",selection:$routineKind){
-                    Text("微拉伸").tag(PlannedPurpose.microStretch)
-                    Text("体态").tag(PlannedPurpose.posture)
-                    Text("正念微笑").tag(PlannedPurpose.mindfulSmile)
-                    Text("呼吸").tag(PlannedPurpose.breathing)
+                Picker(L("动作"),selection:$routineKind){
+                    Text(L("微拉伸")).tag(PlannedPurpose.microStretch)
+                    Text(L("体态")).tag(PlannedPurpose.posture)
+                    Text(L("正念微笑")).tag(PlannedPurpose.mindfulSmile)
+                    Text(L("呼吸")).tag(PlannedPurpose.breathing)
                 }.frame(width:160)
-                DatePicker("时间",selection:$time,displayedComponents:.hourAndMinute)
-                Button("设为每日提醒"){
+                DatePicker(L("时间"),selection:$time,displayedComponents:.hourAndMinute)
+                Button(L("设为每日提醒")){
                     host.updateRoutine(routineKind,clock:String(PlanClock.stamp(time,calendar:host.engine.cal).suffix(5)),enabled:true)
                 }
             }
             ForEach(host.plans.filter{[.microStretch,.posture,.mindfulSmile,.breathing].contains($0.purpose)}){item in
                 HStack {
                     Text(item.title+"  "+host.routineClock(item.purpose ?? .microStretch));Spacer()
-                    Button(item.reminder.isEnabled ? "暂停":"启用"){
+                    Button(L(item.reminder.isEnabled ? "暂停":"启用")){
                         host.changePlan("更新提醒开关"){state in
                             if let index=state.items.firstIndex(where:{$0.id==item.id}) {state.items[index].reminder.isEnabled.toggle()}
                         }
@@ -170,7 +173,7 @@ struct GrowthSettings:View {
     private func routine(_ purpose:PlannedPurpose,_ title:String)->some View {
         HStack{
             Toggle(title,isOn:Binding(get:{host.routine(purpose)?.reminder.isEnabled ?? false},set:{host.updateRoutine(purpose,enabled:$0)}))
-            DatePicker("时间",selection:Binding(get:{
+            DatePicker(L("时间"),selection:Binding(get:{
                 PlanClock.date(host.today+" "+host.routineClock(purpose),calendar:host.engine.cal) ?? Date()
             },set:{host.updateRoutine(purpose,clock:String(PlanClock.stamp($0,calendar:host.engine.cal).suffix(5)))}),displayedComponents:.hourAndMinute)
         }

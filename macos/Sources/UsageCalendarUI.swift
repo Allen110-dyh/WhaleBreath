@@ -47,6 +47,7 @@ extension AppKind {
 }
 
 struct UsageToolbar:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @Binding var showPrivacy:Bool
     @Binding var compact:Bool
@@ -64,23 +65,23 @@ struct UsageToolbar:View {
                 ViewThatFits(in:.horizontal) {
                     HStack(spacing:6){
                         RoundedRectangle(cornerRadius:3).strokeBorder(.tint,lineWidth:1.5).frame(width:16,height:12)
-                        Text("计划")
+                        Text(L("计划"))
                         RoundedRectangle(cornerRadius:3).fill(.blue.opacity(0.32)).frame(width:16,height:12)
-                        Text("实际活动 · 重合加深")
+                        Text(L("实际活动 · 重合加深"))
                     }.font(.system(size:13)).foregroundStyle(.secondary).fixedSize()
                     Color.clear.frame(width:0,height:1)
                 }
             }
             Button{compact.toggle()}label:{
                 Image(systemName:compact ? "plus.magnifyingglass":"minus.magnifyingglass").frame(width:20,height:22)
-            }.buttonStyle(.plain).help(compact ? "放大时间轴":"紧凑显示更多小时").accessibilityLabel("切换时间轴缩放")
+            }.buttonStyle(.plain).help(L(compact ? "放大时间轴":"紧凑显示更多小时")).accessibilityLabel(L("切换时间轴缩放"))
             Button{host.changeForeground{$0.enabled.toggle()}}label:{
-                Label(prefs.enabled ? "记录中":"已暂停",systemImage:prefs.enabled ? "record.circle":"pause.circle")
+                Label(L(prefs.enabled ? "记录中":"已暂停"),systemImage:prefs.enabled ? "record.circle":"pause.circle")
                     .foregroundStyle(prefs.enabled ? Color.accentColor:Color.secondary)
-            }.buttonStyle(.borderless).fixedSize().help(prefs.enabled ? "暂停按用途记录":"继续按用途记录")
+            }.buttonStyle(.borderless).fixedSize().help(L(prefs.enabled ? "暂停按用途记录":"继续按用途记录"))
                 .accessibilityIdentifier("usage.recording")
             Button{showPrivacy=true}label:{Image(systemName:"slider.horizontal.3").frame(width:24,height:24)}
-                .buttonStyle(.borderless).help("前台记录与隐私").accessibilityLabel("前台记录与隐私")
+                .buttonStyle(.borderless).help(L("前台记录与隐私")).accessibilityLabel(L("前台记录与隐私"))
         }
     }
 }
@@ -113,6 +114,7 @@ struct UsageWindow:Identifiable,Equatable {
 
 /// One logical activity per mark, with a shared geometry for paint and hit testing.
 struct UsagePaint:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let blocks:[ActivityBlock]
     let day:TimelineDay
     let layout:PlanningCalendar
@@ -233,6 +235,7 @@ struct UsagePaint:View {
 }
 
 struct UsageFootnote:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let day:Date
     let records:[ForegroundSpan]
@@ -251,13 +254,13 @@ struct UsageFootnote:View {
                     if let first=stats.top {
                         Text("· "+first.app.name+" "+UsageFormat.duration(first.seconds)).foregroundStyle(.secondary).lineLimit(1)
                     } else if stats.absent>0 {
-                        Text("· "+(stats.allPurposes.first?.app.name ?? "等待")+" "+UsageFormat.duration(stats.allPurposes.first?.seconds ?? 0)).foregroundStyle(.secondary)
+                        Text(L("· "+(stats.allPurposes.first?.app.name ?? "等待")+" "+UsageFormat.duration(stats.allPurposes.first?.seconds ?? 0))).foregroundStyle(.secondary)
                     }
                 } else {
-                    Text(!host.foregroundPrefs.enabled ? "记录已暂停":(day>Date() ? "尚未到来":"暂无记录")).foregroundStyle(.secondary)
+                    Text(L(!host.foregroundPrefs.enabled ? "记录已暂停":(day>Date() ? "尚未到来":"暂无记录"))).foregroundStyle(.secondary)
                 }
                 Spacer(minLength:0)
-                Button("时段明细",action:inspect).buttonStyle(.link).fixedSize().accessibilityIdentifier("usage.details")
+                Button(L("时段明细"),action:inspect).buttonStyle(.link).fixedSize().accessibilityIdentifier("usage.details")
             }.font(.system(size:14))
         }
     }

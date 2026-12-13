@@ -50,16 +50,17 @@ enum SettingsDestination:String,CaseIterable,Identifiable {
 }
 
 struct DestinationRow:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let target:SettingsDestination
     var body:some View {
         Button{target.show(host)}label:{
             HStack(spacing:9){
                 Image(systemName:"arrow.turn.down.right").foregroundStyle(.tint)
-                Text(SettingsDestination.tabs.contains(target) ? "设置 · "+SettingsDestination.label(target.rawValue):target.rawValue)
+                Text(L(SettingsDestination.tabs.contains(target) ? "设置 · "+SettingsDestination.label(target.rawValue):target.rawValue))
                 Spacer()
                 Image(systemName:"chevron.right").font(.caption)
             }.frame(minHeight:26).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("打开"+target.rawValue)
+        }.buttonStyle(.plain).accessibilityLabel(L("打开"+target.rawValue))
     }
 }

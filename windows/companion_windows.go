@@ -7,6 +7,8 @@ import (
 	"image/draw"
 	"image/png"
 	"math"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -21,6 +23,46 @@ var pressed, dragging bool
 var origin point
 var oldX, oldY int
 var sea [3]*image.RGBA
+var petRaster MotionRaster
+var petBefore []byte
+var petBlendAt time.Time
+var petLoading = -1
+var petGeneration atomic.Uint64
+var petDecode sync.Mutex
+
+func requestPetSheet(row int) {
+	if petLoading == row {
+		return
+	}
+	petLoading = row
+	token := petGeneration.Add(1)
+	chosen, window := coat, pet.window
+	go func() {
+		petDecode.Lock()
+		if token != petGeneration.Load() {
+			petDecode.Unlock()
+			return
+		}
+		img := resource(fmt.Sprintf("pet%d_%d", chosen, row))
+		petDecode.Unlock()
+		dispatch(func() {
+			if token != petGeneration.Load() || pet.window != window || coat != chosen {
+				return
+			}
+			petLoading = -1
+			if img == nil {
+				return
+			}
+			petBefore = append(petBefore[:0], pet.pixels...)
+			petBlendAt = time.Now()
+			petSheet = img
+			sheetRow = row
+			petStarted = time.Now()
+			petRaster.reset()
+			petFrame()
+		})
+	}()
+}
 
 func resource(name string) *image.RGBA {
 	b, e := content.ReadFile("desktop/art/" + name + ".png")
@@ -76,6 +118,10 @@ func paintSlice(p *overlayPlane, img *image.RGBA, x0, y0, width, height int, fli
 	}
 }
 func hidePet() {
+	petGeneration.Add(1)
+	petLoading = -1
+	petRaster.reset()
+	petBefore = nil
 	if petTools != 0 {
 		call("DestroyWindow", petTools)
 		petTools = 0
@@ -128,6 +174,7 @@ func updatePet() {
 			}
 		}
 	}
+	petRaster.reset()
 	petStarted = time.Now()
 	petRow = 0
 	sheetRow = 0
@@ -145,48 +192,40 @@ func petFrame() {
 		row = 5
 	}
 	if sheetRow != row {
-		petSheet = resource(fmt.Sprintf("pet%d_%d", coat, row))
-		sheetRow = row
-		if petSheet == nil {
-			return
-		}
+		requestPetSheet(row)
+		return
 	}
 	rate := 16
 	if row == 0 || row == 5 {
-		rate = 50
+		rate = 33
 	}
-	if !prefs.Motion && row == 0 {
-		rate = 500
+	if !prefs.Motion {
+		rate = 250
 	}
 	if rate != petRate {
 		call("SetTimer", mainWindow, 3, uintptr(rate), 0)
 		petRate = rate
 	}
-	step := []float64{6.4 / 64, 1.28 / 64, 2.24 / 64, 1.6 / 64, .76 / 64, 6.4 / 64}[row]
-	i := int(age / step)
-	if row == 0 {
-		i %= 64
-		if !prefs.Motion {
-			i = 0
-		}
-	} else if i >= 64 {
-		if row == 5 {
-			i %= 64
+	spec := motionSpec()
+	position, done := spec.position(row, age)
+	if done {
+		petRow = 0
+		requestPetSheet(0)
+		return
+	}
+	if !prefs.Motion {
+		position = 0
+	}
+	petRaster.draw(pet.pixels, pet.w, pet.h, petSheet, spec, position, row == 0 || row == 5, row)
+	if len(petBefore) == len(pet.pixels) {
+		elapsed := time.Since(petBlendAt).Seconds() / 0.22
+		if elapsed < 1 {
+			t := elapsed * elapsed * elapsed * (elapsed*(elapsed*6-15) + 10)
+			blendPixels(pet.pixels, petBefore, pet.pixels, t)
 		} else {
-			petRow = 0
-			petStarted = time.Now()
-			row = 0
-			i = 0
+			petBefore = nil
 		}
 	}
-	if sheetRow != row {
-		petSheet = resource(fmt.Sprintf("pet%d_%d", coat, row))
-		sheetRow = row
-		if petSheet == nil {
-			return
-		}
-	}
-	paintSlice(&pet, petSheet, 176*(i%8), 160*(i/8), 176, 160, false)
 	pet.draw(petX, petY)
 }
 func petCommand(label string) {
@@ -206,6 +245,8 @@ func petCommand(label string) {
 		push("petChange", map[string]any{"asleep": prefs.Asleep})
 	}
 	updatePet()
+	petGeneration.Add(1)
+	petLoading = -1
 	petRow = map[string]int{"抚摸": 1, "投喂": 2, "击掌": 3, "叫一声": 4, "睡觉": 5}[label]
 	petStarted = time.Now()
 	if prefs.PetSound && visiblePet() && !silent() {
@@ -260,7 +301,7 @@ func petMessage(m uint32) bool {
 		defer call("DestroyMenu", m)
 		options := []string{"抚摸", "投喂", "击掌", "叫一声", "玩球", "睡觉", "唤醒", "糯米", "松针", "墨玉", "跳豆", "栗子", "隐藏伙伴"}
 		for i, v := range options {
-			call("AppendMenuW", m, 0, u(i+1), ptr(w(v)))
+			call("AppendMenuW", m, 0, u(i+1), ptr(w(uiText(v))))
 		}
 		sel := int(call("TrackPopupMenu", m, 0x102, uintptr(p.X), uintptr(p.Y), 0, pet.window, 0)) - 1
 		if sel >= 0 && sel < 7 {

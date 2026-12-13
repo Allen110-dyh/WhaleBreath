@@ -51,3 +51,7 @@ private/
 !tools/parity/package.json
 !tools/parity/package-lock.json
 node_modules/
+
+!macos/Resources/Localization/en.json
+!windows/desktop/language.json
+!windows/desktop/art/cat-motion.json

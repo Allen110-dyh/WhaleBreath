@@ -5,7 +5,7 @@ const agentStamp=()=>JSON.stringify(agentFields.map(k=>db[k]));
 const agentChanged=run=>agentFields.filter(k=>JSON.stringify(run.base[k])!==JSON.stringify(run.db[k]));
 const agentConflict=run=>agentChanged(run).some(k=>JSON.stringify(db[k])!==JSON.stringify(run.base[k]));
 const legacyAsk=ask;
-function agentPolicy(request){return DesktopAgent.policy(db,now(),request)+'\nrecent_card_ids '+JSON.stringify(threadObject().context||[])}
+function agentPolicy(request){return DesktopAgent.policy(db,now(),request)+(p().language==='en'?'\nRespond in concise English by default. Preserve user-provided names. Follow an explicit request for another language.':'')+'\nrecent_card_ids '+JSON.stringify(threadObject().context||[])}
 function executionReceipt(run){
  const lines=[];
  for(const c of run.changes.filter(x=>x.field)){

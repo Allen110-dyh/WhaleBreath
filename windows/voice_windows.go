@@ -76,7 +76,11 @@ func toggleRecording(kind string) error {
 	}
 	stopSpeech()
 	recordPath = filepath.Join(dir, fmt.Sprintf("voice-%d.stop", time.Now().UnixNano()))
-	cmd := ps(listenPS)
+	script := listenPS
+	if prefs.Language == "en" {
+		script = strings.ReplaceAll(script, "zh-CN", "en-US")
+	}
+	cmd := ps(script)
 	auto := "0"
 	if kind == "auto" || kind == "diary" {
 		auto = "1"
@@ -154,6 +158,14 @@ func cancelRecording() {
 const playPS = `
 $opt=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd()))|ConvertFrom-Json
 $index=-1;$pause=Test-Path -LiteralPath $env:WB_PAUSE
+function QuietNow {
+ if(-not $opt.quietEnabled){return $false}
+ $clock=Get-Date;$m=$clock.Hour*60+$clock.Minute
+ $a=[int]$opt.quietStart;$b=[int]$opt.quietEnd
+ if($a -eq $b){return $true}
+ if($a -lt $b){return ($m -ge $a -and $m -lt $b)}
+ return ($m -ge $a -or $m -lt $b)
+}
 function Report-Part([int]$i,[int]$count){@{index=$i;count=$count}|ConvertTo-Json -Compress}
 if($opt.audio){
  Add-Type -AssemblyName PresentationCore
@@ -172,7 +184,7 @@ if($opt.audio){
  if(-not $player.NaturalDuration.HasTimeSpan){throw '音频无法打开'}
  if(-not $pause){$player.Play()}
  while($true){
-  if((Get-Date).Hour -lt 9){break}
+  if(QuietNow){break}
   if(Test-Path -LiteralPath $env:WB_SEEK){
    try{$next=[int](Get-Content -LiteralPath $env:WB_SEEK -Raw);Remove-Item -LiteralPath $env:WB_SEEK -ErrorAction SilentlyContinue
     if($next -ge 0 -and $next -lt $starts.Count){$player.Position=[TimeSpan]::FromSeconds([double]$starts[$next]);$index=$next;Report-Part $index $starts.Count}
@@ -189,15 +201,20 @@ if($opt.audio){
 }else{
  Add-Type -AssemblyName System.Speech
  $s=New-Object System.Speech.Synthesis.SpeechSynthesizer
- $list=@($s.GetInstalledVoices()|Where-Object {$_.Enabled -and $_.VoiceInfo.Culture.Name -eq 'zh-CN'})
- if($list.Count -eq 0){throw '中文语音缺失'}
- $s.SelectVoice($list[0].VoiceInfo.Name);$s.Rate=[Math]::Round(($opt.speed-1)*8);$s.Volume=$opt.volume
+ $culture=if($opt.language -eq 'en'){'en-US'}else{'zh-CN'}
+ $list=@($s.GetInstalledVoices()|Where-Object {$_.Enabled -and $_.VoiceInfo.Culture.Name -eq $culture})
+ if($list.Count -eq 0){throw 'The selected language has no installed system voice'}
+ $gender=if($opt.male){[System.Speech.Synthesis.VoiceGender]::Male}else{[System.Speech.Synthesis.VoiceGender]::Female}
+ $matching=@($list|Where-Object {$_.VoiceInfo.Gender -eq $gender})
+ if($matching.Count -eq 0){throw 'No matching system voice. Choose an offline or Edge voice in settings.'}
+ $choice=[Math]::Min([int]$opt.voiceIndex,$matching.Count-1)
+ $s.SelectVoice($matching[$choice].VoiceInfo.Name);$s.Rate=[Math]::Round(($opt.speed-1)*8);$s.Volume=$opt.volume
  Register-ObjectEvent $s SpeakProgress -SourceIdentifier WBReadProgress | Out-Null
  $chars=@($opt.chars);if($chars.Count -eq 0){$chars=@(0)}
  $offset=0;$prompt=$s.SpeakAsync($opt.text)
  if($pause){$s.Pause()}
  while($true){
-  if((Get-Date).Hour -lt 9){break}
+  if(QuietNow){break}
   if(Test-Path -LiteralPath $env:WB_SEEK){
    try{$next=[int](Get-Content -LiteralPath $env:WB_SEEK -Raw);Remove-Item -LiteralPath $env:WB_SEEK -ErrorAction SilentlyContinue
     if($next -ge 0 -and $next -lt $chars.Count){
@@ -263,6 +280,11 @@ func synthesizeAudio(ctx context.Context, p Settings, folder, text, voice, key s
 		}
 	}
 	id := []string{"Xiaoxiao", "Xiaoyi", "Xiaohan", "Yunyang", "Yunxi", "Yunjian"}[n]
+	locale := "zh-CN"
+	if p.Language == "en" {
+		id = []string{"Jenny", "Aria", "Michelle", "Guy", "Davis", "Jason"}[n]
+		locale = "en-US"
+	}
 	audio := ""
 	if p.Engine == "在线自然语音" || p.Engine == "本机 Qwen" {
 		b, e := naturalSpeech(ctx, p, text, n, key)
@@ -279,7 +301,7 @@ func synthesizeAudio(ctx context.Context, p Settings, folder, text, voice, key s
 		}
 		var buf bytes.Buffer
 		xml.EscapeText(&buf, []byte(text))
-		xmlText := fmt.Sprintf("<speak version='1.0' xml:lang='zh-CN'><voice name='zh-CN-%sNeural'><prosody rate='%.2f'>%s</prosody></voice></speak>", id, p.Speed, buf.String())
+		xmlText := fmt.Sprintf("<speak version='1.0' xml:lang='%s'><voice name='%s-%sNeural'><prosody rate='%.2f'>%s</prosody></voice></speak>", locale, locale, id, p.Speed, buf.String())
 		b, e := do(ctx, "https://"+p.Region+".tts.speech.microsoft.com/cognitiveservices/v1", []byte(xmlText), map[string]string{"Ocp-Apim-Subscription-Key": key, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "riff-24khz-16bit-mono-pcm"}, false, 32<<20)
 		if e != nil {
 			return e
@@ -297,14 +319,14 @@ func synthesizeAudio(ctx context.Context, p Settings, folder, text, voice, key s
 		audio = filepath.Join(folder, "voice.wav")
 		if p.Engine == "微软 Edge" {
 			audio = filepath.Join(folder, "voice.mp3")
-			if n == 2 {
+			if n == 2 && p.Language != "en" {
 				id = "Xiaoxiao"
 				p.Speed *= 0.9
 			}
 		}
 		cmd := exec.CommandContext(ctx, exe, "-I", "-B", filepath.Join(rt, "Synthesize.py"), audio)
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-		raw, _ := json.Marshal(map[string]any{"speaker": []int{6, 16, 15, 71, 81, 68}[n], "speed": p.Speed, "voice": "zh-CN-" + id + "Neural", "text": text, "parts": parts})
+		raw, _ := json.Marshal(map[string]any{"speaker": []int{6, 16, 15, 71, 81, 68}[n], "speed": p.Speed, "voice": locale + "-" + id + "Neural", "text": text, "parts": parts})
 		cmd.Stdin = bytes.NewReader(raw)
 		if e := cmd.Run(); e != nil {
 			return errors.New("语音合成失败，请检查语音包或网络。未替换音色。")
@@ -387,7 +409,7 @@ func sayAudio(ctx context.Context, p Settings, folder, text, voice, key string, 
 	}
 	cmd := ps(playPS)
 	cmd.Env = append(os.Environ(), "WB_PAUSE="+filepath.Join(folder, "pause"), "WB_SEEK="+filepath.Join(folder, "seek"))
-	raw, _ := json.Marshal(map[string]any{"audio": audio, "volume": p.Volume, "speed": p.Speed, "text": text, "starts": starts, "chars": chars})
+	raw, _ := json.Marshal(map[string]any{"audio": audio, "volume": p.Volume, "speed": p.Speed, "text": text, "starts": starts, "chars": chars, "language": p.Language, "quietStart": quietMinute(p.QuietStart, 0), "quietEnd": quietMinute(p.QuietEnd, 540), "quietEnabled": p.QuietEnabled == nil || *p.QuietEnabled, "male": voiceSlot(voice, p.Voice) >= 3, "voiceIndex": voiceSlot(voice, p.Voice) % 3})
 	cmd.Stdin = strings.NewReader(base64.StdEncoding.EncodeToString(raw))
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -455,6 +477,9 @@ func speakParts(text, voice string, parts []string, allowInterrupt bool) {
 	for _, pair := range strings.Split(prefsCopy.Terms, "\n") {
 		a, b, ok := strings.Cut(pair, "=")
 		if ok && a != "" && len(a) < 64 && len(b) < 100 {
+			if prefsCopy.Language == "en" && b != "" && map[string]string{"COMSOL": "康索尔", "LaTeX": "拉泰赫", "Zotero": "佐泰罗"}[a] == b {
+				continue
+			}
 			text = strings.ReplaceAll(text, a, b)
 			for i := range parts {
 				parts[i] = strings.ReplaceAll(parts[i], a, b)
@@ -499,9 +524,8 @@ func speakParts(text, voice string, parts []string, allowInterrupt bool) {
 	id := speechIndex
 	deadline := time.Now().Add(15 * time.Minute)
 	now := time.Now()
-	midnight := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
-	if midnight.Before(deadline) {
-		deadline = midnight
+	if boundary, ok := nextQuietBoundary(now, prefsCopy, true); ok && boundary.Before(deadline) {
+		deadline = boundary
 	}
 	ctx, cancel := context.WithDeadline(context.Background(), deadline)
 	speechCancel = cancel
@@ -585,10 +609,21 @@ func cue(name string) {
 	playSound.Call(ptr(&playingSound[0]), 0, flags)
 }
 
+var quietBoundaryTimer *time.Timer
+
 func armNightSilence() {
-	now := time.Now()
-	next := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
-	time.AfterFunc(time.Until(next), func() {
+	if quietBoundaryTimer != nil {
+		quietBoundaryTimer.Stop()
+		quietBoundaryTimer = nil
+	}
+	if testMode || mainWindow == 0 {
+		return
+	}
+	next, ok := nextQuietBoundary(time.Now(), prefs, false)
+	if !ok {
+		return
+	}
+	quietBoundaryTimer = time.AfterFunc(time.Until(next), func() {
 		dispatch(func() {
 			if silent() {
 				stopSpeech()

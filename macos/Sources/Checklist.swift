@@ -65,6 +65,7 @@ struct TaskBuckets {
 }
 
 struct Checklist:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var store:PlanStore
     @ViewState private var folded:Set<TaskBuckets.Group>=[.done]
@@ -75,7 +76,7 @@ struct Checklist:View {
         let sections=TaskBuckets.Group.allCases.filter{!buckets[$0].isEmpty}
         return VStack(spacing:WorkspaceLayout.gap) {
             if sections.isEmpty {
-                Label("还没有待办。用上方输入框记下第一件事。",systemImage:"checklist")
+                Label(L("还没有待办。用上方输入框记下第一件事。"),systemImage:"checklist")
                     .font(.system(size:14)).lifeCard()
             }
             ForEach(sections){section in
@@ -96,7 +97,7 @@ struct Checklist:View {
                                     TaskLine(host:host,row:row,shortDate:section == .today,
                                              occurrence:TaskBuckets.occurrence(row,on:Date(),calendar:host.engine.cal))
                                     if section == .undated {
-                                        Button("排进空档"){Task{await host.placeInOpening(row.id)}}.fixedSize()
+                                        Button(L("排进空档")){Task{await host.placeInOpening(row.id)}}.fixedSize()
                                     }
                                 }
                             }

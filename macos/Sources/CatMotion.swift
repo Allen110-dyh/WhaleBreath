@@ -158,11 +158,10 @@ struct CatMotion {
         return true
     }
     mutating func switchTo(_ next:CatCoat) {
-        let buttons=toolAlpha
-        self=CatMotion()
+        // Preserve joint positions and velocities when changing appearance.
+        // The new personality eases into the current pose on subsequent frames.
         coat=next
-        closed=restingFrame().closed
-        toolAlpha=buttons
+        perform(.idle)
     }
     func restingFrame(blink:Double=0)->Self {
         var frame=self
@@ -172,10 +171,11 @@ struct CatMotion {
         frame.jaw=0;frame.tongue=0
         return frame
     }
-    mutating func resumePose(rotation:Double,blink:Double,faceOffset:Double) {
+    mutating func resumePose(rotation:Double,blink:Double,faceOffset:Double,bodyScale:Double=1) {
         trailingRotation=max(-0.14,min(0.14,rotation))
         closed=max(closed,min(1,blink))
         headOffset.y+=max(-2,min(2,faceOffset))
+        stretch+=max(-1,min(2,(bodyScale-1)*80))
     }
     // Use the same face as the resting pet. Movement of the whiskers, eyelids
     // and ears is evaluated at the exact instant the body is drawn.
@@ -214,7 +214,21 @@ struct CatMotion {
         }
     }
     static func ease(_ x:Double)->Double {
-        let v=min(1,max(0,x));return v*v*(3-2*v)
+        let v=min(1,max(0,x));return v*v*v*(v*(v*6-15)+10)
+    }
+    func blended(with other:Self,amount:Double)->Self {
+        var p=self
+        let t=Self.ease(amount),mix={ (a:Double,b:Double) in a+(b-a)*t }
+        p.look=CGPoint(x:mix(look.x,other.look.x),y:mix(look.y,other.look.y))
+        p.headOffset=CGPoint(x:mix(headOffset.x,other.headOffset.x),y:mix(headOffset.y,other.headOffset.y))
+        p.paw=CGPoint(x:mix(paw.x,other.paw.x),y:mix(paw.y,other.paw.y))
+        p.tilt=mix(tilt,other.tilt);p.closed=mix(closed,other.closed)
+        p.chew=mix(chew,other.chew);p.jaw=mix(jaw,other.jaw);p.tongue=mix(tongue,other.tongue)
+        p.stretch=mix(stretch,other.stretch);p.tail=mix(tail,other.tail)
+        p.trailingRotation=mix(trailingRotation,other.trailingRotation)
+        p.pad=mix(pad,other.pad);p.sleep=mix(sleep,other.sleep);p.fold=mix(fold,other.fold)
+        p.ears=mix(ears,other.ears);p.toolAlpha=mix(toolAlpha,other.toolAlpha)
+        return p
     }
     static func ball(_ t:Double,coat:CatCoat)->CGPoint {
         let segment=coat.ballBeat

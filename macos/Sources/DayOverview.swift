@@ -116,7 +116,7 @@ struct Carryover {
     let count:Int
     let label:String
     init(at now:Date,items:[PlannedItem],calendar:Calendar) {
-        let early=QuietHours.contains(now.timeIntervalSince1970,calendar:calendar)
+        let early=calendar.component(.hour,from:now)<9
         let today=calendar.startOfDay(for:now)
         let from=early ? (calendar.date(byAdding:.day,value:-1,to:today) ?? today):today
         source=from

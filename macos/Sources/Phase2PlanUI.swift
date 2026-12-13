@@ -22,6 +22,7 @@ extension LifeDomain {
 }
 
 struct TaskLine: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @Environment(\.colorScheme) private var scheme
     let host:LifeHost
     let row:PlannedItem
@@ -45,16 +46,16 @@ struct TaskLine: View {
                     return shortDate && host.engine.cal.isDateInToday(date) ? String(text.suffix(5)):text
                 }
                 let caption=([stamp,row.priority == 1 ? "高优先级":nil,row.repeatRule?.pattern.title].compactMap{$0}+row.tags).joined(separator:"  ")
-                if !caption.isEmpty {Text(caption).font(.system(size:12)).foregroundStyle(.secondary)}
+                if !caption.isEmpty {Text(L(caption)).font(.system(size:12)).foregroundStyle(.secondary)}
                 if !checked && (row.scheduling?.managed==true || row.scheduling?.locked==true) {
                     HStack(spacing:9) {
                         if row.scheduling?.locked==true {
-                            Label("固定",systemImage:"lock")
+                            Label(L("固定"),systemImage:"lock")
                         } else {
-                            Label(date==nil ? "等待空档":"弹性时段",systemImage:"calendar.badge.clock")
+                            Label(L(date==nil ? "等待空档":"弹性时段"),systemImage:"calendar.badge.clock")
                         }
                         if let due=row.scheduling?.deadline {
-                            Text("截止 "+String(PlanClock.stamp(due,calendar:host.engine.cal).dropFirst(5)))
+                            Text(L("截止 "+String(PlanClock.stamp(due,calendar:host.engine.cal).dropFirst(5))))
                                 .monospacedDigit()
                         }
                     }.font(.callout).foregroundStyle(.tint)
@@ -69,15 +70,16 @@ struct TaskLine: View {
             }
             Spacer(minLength:2)
             Button{host.star(row)}label:{Image(systemName:row.starred ? "star.fill":"star").frame(width:20,height:20).contentShape(Rectangle())}
-                .buttonStyle(.plain).foregroundStyle(row.starred ? .orange:.secondary).accessibilityLabel("标星")
-            Button{host.modal = .task(row)}label:{Image(systemName:"pencil").frame(width:20,height:20).contentShape(Rectangle())}.buttonStyle(.plain).accessibilityLabel("编辑事项")
+                .buttonStyle(.plain).foregroundStyle(row.starred ? .orange:.secondary).accessibilityLabel(L("标星"))
+            Button{host.modal = .task(row)}label:{Image(systemName:"pencil").frame(width:20,height:20).contentShape(Rectangle())}.buttonStyle(.plain).accessibilityLabel(L("编辑事项"))
         }
         .animation(reduceMotion ? nil:LifeMotion.spring,value:checked)
-        .contextMenu{if !row.isCompleted {Button("拆成下一步"){host.breakDown(row)}}}
+        .contextMenu{if !row.isCompleted {Button(L("拆成下一步")){host.breakDown(row)}}}
     }
 }
 
 struct TaskEditor: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @ObservedObject var host:LifeHost
     let row:PlannedItem?
     @Environment(\.dismiss) private var dismiss
@@ -98,49 +100,49 @@ struct TaskEditor: View {
     @ViewState private var saving=false
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
-            Text(host.plans.contains(where:{$0.id==row?.id}) ? "编辑事项":"新建事项").font(.title2.bold())
+            Text(L(host.plans.contains(where:{$0.id==row?.id}) ? "编辑事项":"新建事项")).font(.title2.bold())
             Form {
-                TextField("事项",text:$title)
-                TextField("备注",text:$notes,axis:.vertical).lineLimit(2...)
+                TextField(L("事项"),text:$title)
+                TextField(L("备注"),text:$notes,axis:.vertical).lineLimit(2...)
                 if let links=row?.references {
                     ForEach(links){ref in Link(ref.title,destination:ref.url)}
                 }
-                Picker("分域",selection:$domain){ForEach(LifeDomain.allCases){Text($0.title).tag($0)}}
+                Picker(L("分域"),selection:$domain){ForEach(LifeDomain.allCases){Text($0.title).tag($0)}}
                 if !host.planStore.state.projects.isEmpty {
-                    Picker("所属课题",selection:$projectID) {
-                        Text("个人事项").tag(UUID?.none)
+                    Picker(L("所属课题"),selection:$projectID) {
+                        Text(L("个人事项")).tag(UUID?.none)
                         ForEach(host.planStore.state.projects.filter{!$0.isArchived || $0.id==projectID}){Text($0.title).tag(Optional($0.id))}
                     }
                 }
-                Picker("优先级",selection:$priority){Text("高").tag(1);Text("中").tag(2);Text("低").tag(3)}
-                Toggle("安排时间",isOn:$scheduled)
+                Picker(L("优先级"),selection:$priority){Text(L("高")).tag(1);Text(L("中")).tag(2);Text(L("低")).tag(3)}
+                Toggle(L("安排时间"),isOn:$scheduled)
                 if row?.purpose==nil && pattern==nil {
-                    Toggle(scheduled ? "固定这个时段":"保留在未排期，不自动安排",isOn:$pinned)
-                        .help("小鲸只自动调整未锁定的弹性任务。")
+                    Toggle(L(scheduled ? "固定这个时段":"保留在未排期，不自动安排"),isOn:$pinned)
+                        .help(L("小鲸只自动调整未锁定的弹性任务。"))
                 }
                 if scheduled {
-                    Toggle("全天",isOn:$allDay)
-                    DatePicker("开始",selection:$date,displayedComponents:allDay ? .date:[.date,.hourAndMinute])
-                    if !allDay {Stepper("时长 \(duration) 分钟",value:$duration,in:5...1440,step:5)}
+                    Toggle(L("全天"),isOn:$allDay)
+                    DatePicker(L("开始"),selection:$date,displayedComponents:allDay ? .date:[.date,.hourAndMinute])
+                    if !allDay {Stepper(L("时长 \(duration) 分钟"),value:$duration,in:5...1440,step:5)}
                     RepeatControls(pattern:$pattern,weekdays:$weekdays)
-                    Toggle("到点提醒",isOn:$reminder.isEnabled)
+                    Toggle(L("到点提醒"),isOn:$reminder.isEnabled)
                     if reminder.isEnabled {
-                        Stepper("触发偏移 \(reminder.triggerOffsetMinutes) 分钟",value:$reminder.triggerOffsetMinutes,in:-120...0,step:5)
-                        Toggle("语音念出事项",isOn:$reminder.voiceEnabled)
-                        Picker("提示音",selection:$reminder.chimeStyle){Text("轻铃").tag("gentle_chime");Text("静音").tag("none")}
-                        Picker("提醒样式",selection:$reminder.popupLevel){Text("轻提醒").tag(1);Text("节奏卡").tag(2)}
+                        Stepper(L("触发偏移 \(reminder.triggerOffsetMinutes) 分钟"),value:$reminder.triggerOffsetMinutes,in:-120...0,step:5)
+                        Toggle(L("语音念出事项"),isOn:$reminder.voiceEnabled)
+                        Picker(L("提示音"),selection:$reminder.chimeStyle){Text(L("轻铃")).tag("gentle_chime");Text(L("静音")).tag("none")}
+                        Picker(L("提醒样式"),selection:$reminder.popupLevel){Text(L("轻提醒")).tag(1);Text(L("节奏卡")).tag(2)}
                     }
                 }
-                TextField("子任务，一行一项",text:$extra,axis:.vertical).lineLimit(2...)
+                TextField(L("子任务，一行一项"),text:$extra,axis:.vertical).lineLimit(2...)
             }.formStyle(.grouped)
             HStack {
                 if let row,host.plans.contains(where:{$0.id==row.id}) {
-                    Button("添加到系统日历"){host.syncTaskToCalendar(row)}
-                    Button("删除",role:.destructive){host.removeTask(row);dismiss()}
+                    Button(L("添加到系统日历")){host.syncTaskToCalendar(row)}
+                    Button(L("删除"),role:.destructive){host.removeTask(row);dismiss()}
                 }
                 Spacer()
-                Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
-                Button("保存",action:save).buttonStyle(WhaleCapsuleButtonStyle(prominent:true)).keyboardShortcut(.defaultAction)
+                Button(L("取消")){dismiss()}.keyboardShortcut(.cancelAction)
+                Button(L("保存"),action:save).buttonStyle(WhaleCapsuleButtonStyle(prominent:true)).keyboardShortcut(.defaultAction)
                     .disabled(saving || title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ||
                         (scheduled && pattern == .custom && weekdays.isEmpty))
             }
@@ -185,18 +187,19 @@ struct TaskEditor: View {
 }
 
 struct RepeatControls: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @Binding var pattern:RepeatRule.Pattern?
     @Binding var weekdays:Set<Int>
     var body:some View {
-        Picker("重复",selection:$pattern){
-            Text("单次").tag(RepeatRule.Pattern?.none)
+        Picker(L("重复"),selection:$pattern){
+            Text(L("单次")).tag(RepeatRule.Pattern?.none)
             ForEach(RepeatRule.Pattern.allCases,id:\.self){Text($0.title).tag(Optional($0))}
         }
         if pattern == .custom {
             HStack{ForEach([2,3,4,5,6,7,1],id:\.self){day in
                 Toggle(["日","一","二","三","四","五","六"][day-1],isOn:Binding(get:{weekdays.contains(day)},set:{if $0{weekdays.insert(day)}else{weekdays.remove(day)}})).toggleStyle(.checkbox)
             }}
-            if weekdays.isEmpty {Text("请至少勾选一天。").font(.callout).foregroundStyle(.secondary)}
+            if weekdays.isEmpty {Text(L("请至少勾选一天。")).font(.callout).foregroundStyle(.secondary)}
         }
     }
 }

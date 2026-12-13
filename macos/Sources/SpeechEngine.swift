@@ -62,6 +62,7 @@ enum VoicePersona: String, Codable, CaseIterable {
         }
     }
     var instructions: String {
+        if AppStrings.code=="en" {return "Read in a calm, natural adult "+(male ? "male":"female")+" voice, using clear English. Keep one consistent voice, rate and volume. No exaggerated acting."}
         let tone: String
         switch self {
         case .serena: tone="轻柔、清楚的成年女声。"
@@ -74,6 +75,7 @@ enum VoicePersona: String, Codable, CaseIterable {
         return tone+"用标准普通话平静地读出原文，像平时和一位同事说话。全程保持同一声线、正常音高和音量，按意思短暂停顿，句尾自然落下。"
     }
     var mandarinNeural: String {
+        if AppStrings.code=="en" {return englishNeural}
         switch self {
         case .serena: return "zh-CN-XiaoxiaoNeural"
         case .vivian: return "zh-CN-XiaoyiNeural"
@@ -81,6 +83,16 @@ enum VoicePersona: String, Codable, CaseIterable {
         case .uncleFu: return "zh-CN-YunyangNeural"
         case .dylan: return "zh-CN-YunxiNeural"
         case .eric: return "zh-CN-YunjianNeural"
+        }
+    }
+    var englishNeural:String {
+        switch self {
+        case .serena:return "en-US-JennyNeural"
+        case .vivian:return "en-US-AriaNeural"
+        case .sohee:return "en-US-MichelleNeural"
+        case .uncleFu:return "en-US-GuyNeural"
+        case .dylan:return "en-US-DavisNeural"
+        case .eric:return "en-US-JasonNeural"
         }
     }
     var male: Bool { self == .uncleFu || self == .dylan || self == .eric }
@@ -147,6 +159,7 @@ struct SpeechPreferences: Codable, Equatable {
     func pronouncing(_ text: String) -> String {
         terms.keys.sorted { $0.count > $1.count }.reduce(text) { value, term in
             guard let word = terms[term], !term.isEmpty else { return value }
+            if AppStrings.code=="en",["COMSOL":"康索尔","LaTeX":"拉泰赫","Zotero":"佐泰罗"][term]==word {return value}
             return value.replacingOccurrences(of: term, with: word, options: .caseInsensitive)
         }
     }
@@ -169,7 +182,7 @@ struct SystemEnhancedTTSDriver: SpeechEngine {
     }
 
     static func voice(for persona: VoicePersona) -> AVSpeechSynthesisVoice? {
-        let locale = ["zh-CN","cmn-CN"]
+        let locale = AppStrings.code=="en" ? ["en-US","en-GB"]:["zh-CN","cmn-CN"]
         let choices = AVSpeechSynthesisVoice.speechVoices().filter { locale.contains($0.language) }
         let gender: AVSpeechSynthesisVoiceGender = persona.male ? .male : .female
         let matching = choices.filter { $0.gender == gender }

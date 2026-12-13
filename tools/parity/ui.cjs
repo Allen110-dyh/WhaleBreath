@@ -5,7 +5,8 @@ const source=root+'/windows/desktop',tmp=process.env.WHALE_UI_OUTPUT||fs.mkdtemp
 let html=fs.readFileSync(source+'/shell.html','utf8').replaceAll('{{nonce}}','fixture');
 for(const f of fs.readdirSync(source).filter(x=>/\.(js|css)$/.test(x)))html=html.replaceAll('{{'+f+'}}',()=>fs.readFileSync(source+'/'+f,'utf8'));
 for(const n of ['logo','faces','whale'])html=html.replaceAll('{{'+n+'}}','https://assets.whaleflow.invalid/'+n+'.png');
-const artwork=Object.fromEntries(fs.readdirSync(source+'/art').filter(n=>/^(theme|scene|avatar)/.test(n)).map(n=>[n.replace(/\.png$/,''),'https://assets.whaleflow.invalid/'+n]));html=html.replaceAll('{{artwork}}',JSON.stringify(artwork));assert.ok(!html.includes('{{'));assert.ok(Buffer.byteLength(html)<1500000,'Native document resource budget');
+const artwork=Object.fromEntries(fs.readdirSync(source+'/art').filter(n=>/^(theme|scene|avatar)/.test(n)).map(n=>[n.replace(/\.png$/,''),'https://assets.whaleflow.invalid/'+n]));html=html.replaceAll('{{artwork}}',JSON.stringify(artwork));assert.ok(!html.replaceAll('{{english}}','').includes('{{'));assert.ok(Buffer.byteLength(html)<1500000,'Native document resource budget');
+html=html.replaceAll('{{english}}',()=>fs.readFileSync(source+'/language.json','utf8'));
 const demo=W.model();demo.prefs.model='fixture-model';demo.prefs.provider='OpenAI';demo.prefs.petSound=false;
 demo.dates=[0,1,2,3].map((x)=>({id:'d'+x,title:['毕业','分享会','论文初稿','复盘'][x],date:W.shift(W.day(new Date()),10+x),pinned:x===0}));
 const server=http.createServer((q,s)=>{s.setHeader('Content-Type','text/html;charset=utf-8');s.end(html)});
@@ -37,6 +38,7 @@ const mock=({demo,contract})=>{
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.route('https://assets.whaleflow.invalid/**',route=>{
   const name=new URL(route.request().url()).pathname.slice(1);
+  if(name==='language-data.js')return route.fulfill({path:source+'/language-data.js',contentType:'application/javascript'});
   if(!/^(theme|scene|avatar|logo|faces|whale)[A-Za-z0-9]*\.png$/.test(name))return route.abort();
   return route.fulfill({path:source+'/art/'+name,contentType:'image/png'});
  });
@@ -139,7 +141,51 @@ const mock=({demo,contract})=>{
  await page.locator('[data-a=stopSpeech]').click();
  await page.waitForTimeout(30);
  assert.equal(await page.locator('#readingBar').count(),0);
-  assert.deepEqual(errors,[]);
+
+ await page.evaluate(()=>{chatOpen=false;$('#drawer').hidden=true;settings=0;go(4)});
+ await page.locator('[name="p.language"]').selectOption('en');
+ await page.waitForFunction(()=>document.documentElement.lang==='en');
+ assert.equal((await page.locator('[data-a="tab:0"]').innerText()).trim(),'Today');
+ assert.equal(await page.evaluate(()=>db.prefs.language),'en');
+ for(let i=0;i<6;i++){
+  await page.evaluate(i=>{settings=i;go(4)},i);
+  await page.waitForTimeout(20);
+  assert.equal(await page.locator('#view .segment .sel').innerText(),['General','Voice','Briefings','Wellbeing','Assistant','Connections'][i]);
+  assert.equal(await page.locator('#view').evaluate(x=>x.scrollWidth<=x.clientWidth),true);
+ }
+ await page.evaluate(()=>{settings=0;go(4)});
+ await page.locator('[name="p.dark"]').selectOption('浅色');
+ assert.equal(await page.evaluate(()=>db.prefs.dark),'浅色');
+ for(let i=0;i<6;i++){
+  await page.locator('[data-a="theme:'+i+'"]').last().click();
+  const sizes=await page.locator('.theme-option').evaluateAll(es=>es.map(x=>Math.round(x.getBoundingClientRect().height)));
+  assert.equal(new Set(sizes).size,1);
+ }
+ await page.evaluate(()=>{db.tasks.push({...makeTask({title:'计划'}),id:'language-user-title',notes:'设置'});db.notes.push({id:'language-note',kind:'日记',text:'今日',date:today()});mode=0;go(1)});
+ await page.waitForTimeout(20);
+ assert.equal(await page.evaluate(()=>db.tasks.find(t=>t.id==='language-user-title').title),'计划');
+ assert.ok((await page.locator('[data-user-content]').allTextContents()).includes('计划'));
+ await page.evaluate(()=>openChat());
+ await page.locator('#draft').fill('设置');
+ assert.equal(await page.locator('#draft').inputValue(),'设置');
+ for(const width of [770,1090,1440]){
+  await page.setViewportSize({width,height:740});
+  await page.screenshot({path:tmp+'/english-'+width+'.png'});
+  assert.equal(await page.locator('#view').evaluate(x=>x.scrollWidth<=x.clientWidth),true);
+ }
+ await page.evaluate(()=>{chatOpen=false;$('#drawer').hidden=true;settings=1;go(4)});
+ await page.locator('[name="p.quietStart"]').fill('09:00');await page.locator('[name="p.quietStart"]').dispatchEvent('change');
+ await page.locator('[name="p.quietEnd"]').fill('11:00');await page.locator('[name="p.quietEnd"]').dispatchEvent('change');
+ assert.equal(await page.evaluate(()=>Whale.quiet(p(),now())),true);
+ const mutedCount=await page.evaluate(()=>window.rpc.filter(x=>x.Op==='speak').length);
+ await page.evaluate(()=>readAloud('静音测试'));
+ assert.equal(await page.evaluate(()=>window.rpc.filter(x=>x.Op==='speak').length),mutedCount);
+ await page.evaluate(()=>{settings=0;go(4)});
+ await page.locator('[name="p.language"]').selectOption('zh');
+ await page.waitForFunction(()=>document.documentElement.lang==='zh-CN');
+ assert.equal((await page.locator('[data-a="tab:0"]').innerText()).trim(),'今日');
+ assert.equal(await page.evaluate(()=>db.tasks.find(t=>t.id==='language-user-title').title),'计划');
+ assert.deepEqual(errors,[]);
  console.log('PASS UI theme alignment, 6 settings pages, context, linked task cards, atomic changes, failed writes, older undo, recording closure, audio controls and 3 widths');
  await browser.close();server.close();
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;setTimeout(()=>process.exit(1),500)});

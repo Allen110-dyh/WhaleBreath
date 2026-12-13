@@ -235,17 +235,18 @@ extension LifeHost {
 }
 
 struct CareSettings:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var preferences:LifePreferencesState
     init(host:LifeHost){self.host=host;preferences=host.preferencesState}
     var body:some View {
         let timing=preferences.life.careTiming ?? .smart
         VStack(alignment:.leading,spacing:10){
-            Picker("提醒时机",selection:Binding(get:{timing},set:{value in
+            Picker(L("提醒时机"),selection:Binding(get:{timing},set:{value in
                 host.editLife{$0.careTiming=value};host.requestTick(urgent:true)
-            })){ForEach(CareTiming.allCases,id:\.self){Text($0.rawValue).tag($0)}}
+            })){ForEach(CareTiming.allCases,id:\.self){Text(L($0.rawValue)).tag($0)}}
                 .pickerStyle(.segmented).frame(maxWidth:535)
-            Toggle("语音播报合并的休息提醒",isOn:Binding(get:{preferences.life.careVoice==true},set:{enabled in
+            Toggle(L("语音播报合并的休息提醒"),isOn:Binding(get:{preferences.life.careVoice==true},set:{enabled in
                 host.editLife{$0.careVoice=enabled};host.requestTick(urgent:true)
             })).disabled(timing == .off)
             Text(explanation(timing)).font(.system(size:13)).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
@@ -255,7 +256,7 @@ struct CareSettings:View {
                         Label(host.careStatus(at:clock.date.timeIntervalSince1970),systemImage:"timer")
                             .font(.system(size:14,weight:.medium)).foregroundStyle(.tint)
                         if let last=host.engine.s.lastCareAt,let items=host.engine.s.lastCareItems {
-                            Text("上次显示 "+PlanClock.stamp(Date(timeIntervalSince1970:last),calendar:host.engine.cal)+" · "+items.compactMap{CareWindow.names[$0]}.joined(separator:"、"))
+                            Text(L("上次显示 "+PlanClock.stamp(Date(timeIntervalSince1970:last),calendar:host.engine.cal)+" · "+items.compactMap{CareWindow.names[$0]}.joined(separator:"、")))
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                     }
@@ -270,13 +271,13 @@ struct CareSettings:View {
         }
     }
     private func interval(_ title:String,_ key:WritableKeyPath<Settings,Int>,_ range:ClosedRange<Int>,_ enabled:Bool)->some View {
-        Stepper("\(title)每 \(preferences.settings[keyPath:key]) 分钟",value:Binding(
+        Stepper(L("\(title)每 \(preferences.settings[keyPath:key]) 分钟"),value:Binding(
             get:{preferences.settings[keyPath:key]},set:{value in host.editPrefs{$0[keyPath:key]=value}}
         ),in:range,step:5).disabled(!enabled).monospacedDigit()
     }
     private func explanation(_ timing:CareTiming)->String {
         switch timing {
-        case .smart:return "到点后优先等停顿 15 秒。连续使用时等 3 分钟再轻提醒，临近起身时合并显示。两批轻提醒至少间隔 \(Int(host.engine.careGap/60)) 分钟。会议、播放、离席时暂缓，00:00–09:00 不出声。"
+        case .smart:return "到点后优先等停顿 15 秒。连续使用时等 3 分钟再轻提醒，临近起身时合并显示。两批轻提醒至少间隔 \(Int(host.engine.careGap/60)) 分钟。会议、播放、离席时暂缓，按你设置的静音时段保持安静。"
         case .restOrIdle:return "开始休息或连续 \(preferences.settings.awayMinutes) 分钟没有操作时提醒。两批至少间隔 45 分钟。"
         case .rest:return "只在休息时提醒。两批至少间隔 45 分钟。"
         case .off:return "暂停日常提醒，手动设置的日程和闹钟仍然有效。"

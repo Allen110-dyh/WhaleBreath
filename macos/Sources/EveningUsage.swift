@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct EveningUsageCard:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let day:Date
     let stats:UsageStats
@@ -14,7 +15,7 @@ struct EveningUsageCard:View {
         return VStack(alignment:.leading,spacing:11){
             CardHeading(title:"时间复盘",symbol:"clock.arrow.circlepath"){
                 Text(String(LocalClock.day(day,calendar).suffix(5))).foregroundStyle(.secondary)
-                Button("时段明细",action:inspect).buttonStyle(.link)
+                Button(L("时段明细"),action:inspect).buttonStyle(.link)
             }
             ViewThatFits(in:.horizontal) {
                 HStack(spacing:28){figures(extra)}.fixedSize()
@@ -40,9 +41,9 @@ struct EveningUsageCard:View {
                 }
             }
             if let hint=host.learnedUsage.prompt {
-                Text(hint).font(.system(size:14)).fixedSize(horizontal:false,vertical:true)
+                Text(L(hint)).font(.system(size:14)).fixedSize(horizontal:false,vertical:true)
             }
-            Text("按实际用途分配时间，等待和离席单列。计划外也可能有临时工作。")
+            Text(L("按实际用途分配时间，等待和离席单列。计划外也可能有临时工作。"))
                 .font(.system(size:13)).foregroundStyle(.secondary)
         }.lifeCard(compact:true)
     }

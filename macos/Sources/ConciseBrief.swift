@@ -49,7 +49,7 @@ struct ConciseBrief {
 
     func parts(_ kind:RoutineKind,researchSummary:String?=nil,personalize:Bool=true)->[SpokenPart] {
         let evening=kind == .evening
-        let early=evening && QuietHours.contains(now.timeIntervalSince1970,calendar:calendar)
+        let early=evening && calendar.component(.hour,from:now)<9
         let today=calendar.startOfDay(for:now)
         let reviewDay=early ? calendar.date(byAdding:.day,value:-1,to:today) ?? today : today
         let target=evening ? calendar.date(byAdding:.day,value:1,to:reviewDay) ?? today : today

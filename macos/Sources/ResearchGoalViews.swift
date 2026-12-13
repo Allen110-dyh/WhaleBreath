@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ResearchGoalTimeline:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let rows:[ResearchGoalLine]
     var compact=false
     var body:some View {
@@ -8,8 +9,8 @@ struct ResearchGoalTimeline:View {
             VStack(alignment:.leading,spacing:0) {
                 if !compact {
                     HStack {
-                        Label("研究目标",systemImage:"target").font(.headline)
-                        Text("\(rows.count) 项").font(.callout).foregroundStyle(.secondary)
+                        Label(L("研究目标"),systemImage:"target").font(.headline)
+                        Text(L("\(rows.count) 项")).font(.callout).foregroundStyle(.secondary)
                         Spacer()
                     }.padding(.bottom,5)
                 }
@@ -49,32 +50,33 @@ struct ResearchGoalTimeline:View {
 }
 
 struct ResearchGoalEditor:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @Binding var draft:ResearchGoalDraft
     @FocusState private var focus:UUID?
     var body:some View {
         VStack(alignment:.leading,spacing:9) {
             HStack {
-                Label("研究目标",systemImage:"target").font(.headline)
+                Label(L("研究目标"),systemImage:"target").font(.headline)
                 Spacer()
                 Button {
                     let row=ResearchGoalDraft.Row(text:"")
                     draft.rows.append(row)
                     focus=row.id
-                } label:{Label("添加目标",systemImage:"plus")}.buttonStyle(.link)
+                } label:{Label(L("添加目标"),systemImage:"plus")}.buttonStyle(.link)
             }
-            Text("每行一项，保存时按时间或阶段排序。也可以不写日期。")
+            Text(L("每行一项，保存时按时间或阶段排序。也可以不写日期。"))
                 .font(.callout).foregroundStyle(.secondary)
             ForEach($draft.rows){$row in
                 let rowID=row.id
                 HStack(alignment:.firstTextBaseline,spacing:8) {
-                    TextField("例如 3 月 20 日前完成初稿",text:$row.text,axis:.vertical)
+                    TextField(L("例如 3 月 20 日前完成初稿"),text:$row.text,axis:.vertical)
                         .labelsHidden().textFieldStyle(.roundedBorder).lineLimit(1...6)
                         .focused($focus,equals:row.id)
-                        .accessibilityLabel("目标时间和内容")
+                        .accessibilityLabel(L("目标时间和内容"))
                     Button {
                         draft.rows.removeAll{$0.id==rowID}
                     } label:{Image(systemName:"minus.circle")}
-                    .buttonStyle(.borderless).accessibilityLabel("移除这项目标").help("移除这项目标")
+                    .buttonStyle(.borderless).accessibilityLabel(L("移除这项目标")).help(L("移除这项目标"))
                 }
             }
         }.padding(.vertical,4)

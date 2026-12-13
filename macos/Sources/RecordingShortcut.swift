@@ -206,6 +206,7 @@ extension ShortcutPresses.Action {
 }
 
 struct RecordingShortcutSettings:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var keys:GlobalShortcuts
     init(host:LifeHost){self.host=host;keys=host.shortcuts}
@@ -214,10 +215,10 @@ struct RecordingShortcutSettings:View {
             row(.record)
             row(.palette)
             HStack {
-                Text(keys.recording == .off ? "也可以右键点菜单栏图标，选择「一键录音」。":"按一次开始录音，再按一次发送。停顿不会自动发送。")
+                Text(L(keys.recording == .off ? "也可以右键点菜单栏图标，选择「一键录音」。":"按一次开始录音，再按一次发送。停顿不会自动发送。"))
                     .font(.system(size:13)).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                 Spacer()
-                Button("重新检测"){keys.recheck()}.buttonStyle(.link).fixedSize()
+                Button(L("重新检测")){keys.recheck()}.buttonStyle(.link).fixedSize()
             }
         }.onAppear{keys.recheck()}
     }
@@ -234,8 +235,8 @@ struct RecordingShortcutSettings:View {
                         }
                     } label:{
                         if keys.reserved.contains(key) {Text(key.title+"（系统占用）")}
-                        else if keys.key(action)==key {Label(key.title,systemImage:"checkmark")}
-                        else {Text(key.title)}
+                        else if keys.key(action)==key {Label(L(key.title),systemImage:"checkmark")}
+                        else {Text(L(key.title))}
                     }.disabled(keys.reserved.contains(key))
                 }
             } label:{Text(keys.key(action).title)}
@@ -249,11 +250,12 @@ struct RecordingShortcutSettings:View {
 }
 
 struct PaletteButton:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @ObservedObject var host:LifeHost
     @ObservedObject var keys:GlobalShortcuts
     var body:some View {
         Button {host.drawer.toggle()} label:{
-            Label("随口说",systemImage:host.drawer ? "sidebar.right" : "bubble.left.and.text.bubble.right")
+            Label(L("随口说"),systemImage:host.drawer ? "sidebar.right" : "bubble.left.and.text.bubble.right")
         }
         .help(keys.palette == .off ? "打开或收起对话":"在其他应用按 \(keys.palette.title) 打开指令条")
         .fixedSize()
@@ -261,6 +263,7 @@ struct PaletteButton:View {
 }
 
 struct RecordingMenuButton:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var voice:VoiceInput
     @ObservedObject private var keys:GlobalShortcuts
@@ -268,13 +271,13 @@ struct RecordingMenuButton:View {
     var body:some View {
         Button{host.toggleQuickRecording()}label:{
             HStack {
-                Label(voice.phase == .permission ? "取消录音":voice.active ? "结束并发送":voice.unsent.isEmpty ? "一键录音":"继续说",systemImage:"mic.fill")
+                Label(L(voice.phase == .permission ? "取消录音":voice.active ? "结束并发送":voice.unsent.isEmpty ? "一键录音":"继续说"),systemImage:"mic.fill")
                 Spacer()
                 if keys.recording != .off {Text(keys.recording.title).foregroundStyle(.secondary)}
             }
         }.disabled(voice.held || voice.interrupting || voice.phase == .finishing)
         if !keys.issues.isEmpty {
-            Button("快捷键被占用，查看设置"){host.openSpeechSettings()}.buttonStyle(.link)
+            Button(L("快捷键被占用，查看设置")){host.openSpeechSettings()}.buttonStyle(.link)
         }
     }
 }
@@ -343,6 +346,7 @@ private final class RecordingSurface:NSHostingView<QuickRecordingView> {
 }
 
 private struct QuickRecordingView:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var voice:VoiceInput
     @ObservedObject private var overlay:QuickRecordingOverlay
@@ -359,9 +363,9 @@ private struct QuickRecordingView:View {
                 if !overlay.feedback.isEmpty {
                     Text(overlay.feedback).font(.system(size:14,weight:.medium)).lineLimit(2)
                     Spacer(minLength:0)
-                    Button{overlay.close()}label:{Image(systemName:"xmark")}.accessibilityLabel("关闭")
+                    Button{overlay.close()}label:{Image(systemName:"xmark")}.accessibilityLabel(L("关闭"))
                 } else {
-                    Text(listening ? "正在录音":draft ? "未发送":voice.status)
+                    Text(L(listening ? "正在录音":draft ? "未发送":voice.status))
                         .font(.system(size:15,weight:.semibold)).lineLimit(1)
                     if listening {
                         TimelineView(.periodic(from:.now,by:0.5)){_ in
@@ -371,16 +375,16 @@ private struct QuickRecordingView:View {
                     }
                     Spacer(minLength:0)
                     if draft {
-                        Button("继续说"){host.toggleQuickRecording()}
-                        Button("就这样发"){voice.sendUnfinished()}
+                        Button(L("继续说")){host.toggleQuickRecording()}
+                        Button(L("就这样发")){voice.sendUnfinished()}
                     }
-                    if listening {Button("结束并发送"){voice.finishTurn()}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))}
-                    Button(draft ? "丢弃":"取消"){host.endConversation()}
+                    if listening {Button(L("结束并发送")){voice.finishTurn()}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))}
+                    Button(L(draft ? "丢弃":"取消")){host.endConversation()}
                 }
             }
             if overlay.feedback.isEmpty {
                 let hint=keys.recording == .off ? "点「结束并发送」交给小鲸":"再按 \(keys.recording.title) 结束并发送"
-                Text(draft ? voice.unsent:voice.words.isEmpty ? (listening ? hint:"请稍候…"):voice.words)
+                Text(L(draft ? voice.unsent:voice.words.isEmpty ? (listening ? hint:"请稍候…"):voice.words))
                     .font(.system(size:14)).foregroundStyle(.secondary).lineLimit(2).truncationMode(.head)
                     .frame(maxWidth:.infinity,alignment:.leading)
             }

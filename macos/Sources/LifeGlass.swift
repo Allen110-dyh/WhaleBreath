@@ -43,6 +43,7 @@ struct GlassWindowBackdrop: NSViewRepresentable {
 }
 
 struct LifeGlassBackdrop: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @Environment(\.whaleTheme) private var theme
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var solid
@@ -151,6 +152,7 @@ struct WhaleCapsuleButtonStyle: ButtonStyle {
 }
 
 struct LifeSegments<Value: Hashable>: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let values:[Value]
     @Binding var selection:Value
     let name:(Value)->String
@@ -163,7 +165,7 @@ struct LifeSegments<Value: Hashable>: View {
                 Button {
                     withAnimation(reduceMotion ? nil : LifeMotion.spring) { selection=item }
                 } label: {
-                    Text(name(item)).lineLimit(1).font(.system(size: 12, weight: selection==item ? .semibold : .medium))
+                    Text(L(name(item))).lineLimit(1).font(.system(size: 12, weight: selection==item ? .semibold : .medium))
                         .fixedSize(horizontal:true,vertical:false)
                         .padding(.horizontal,values.count>4 ? 4:10).padding(.vertical,6).frame(maxWidth:.infinity)
                         .contentShape(Capsule())
@@ -187,6 +189,7 @@ struct LifeSegments<Value: Hashable>: View {
 enum WhaleGesture {case wave,stretch}
 
 struct AnimatedGIFView:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let gesture:WhaleGesture
     var motion=true
     var body:some View {
@@ -196,6 +199,7 @@ struct AnimatedGIFView:View {
 }
 
 struct FluidWhale: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     var motion=true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

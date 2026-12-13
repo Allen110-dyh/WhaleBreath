@@ -186,7 +186,7 @@ func (s *State) due(now time.Time) []string {
 	}
 	return a
 }
-func quiet(now time.Time) bool { return now.Hour() < 9 }
+func quiet(now time.Time) bool { return quietWith(now,Settings{}) }
 
 type Rhythm struct {
 	Fraction            time.Duration

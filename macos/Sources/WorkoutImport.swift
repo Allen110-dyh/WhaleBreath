@@ -85,6 +85,7 @@ extension LifeHost {
 }
 
 struct WorkoutImportCard:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var importer:WorkoutImportState
     @ObservedObject private var state:PlanStore
@@ -102,21 +103,21 @@ struct WorkoutImportCard:View {
         let selected=preferences.life.workoutFile
         return VStack(alignment:.leading,spacing:10){
             CardHeading(title:"运动记录",symbol:"figure.run") {
-                Text("今天 \(minutes) / \(goal) 分钟").monospacedDigit().font(.system(size:14,weight:.medium))
+                Text(L("今天 \(minutes) / \(goal) 分钟")).monospacedDigit().font(.system(size:14,weight:.medium))
                 if importer.busy {ProgressView().controlSize(.small)}
             }
             ProgressView(value:min(1,Double(minutes)/Double(goal))).progressViewStyle(.linear)
-            Text(minutes>=goal ? "今天的活动时长已达标，久坐休息照常。":"只累计有时长的运动记录，不把离席时间算作运动。")
+            Text(L(minutes>=goal ? "今天的活动时长已达标，久坐休息照常。":"只累计有时长的运动记录，不把离席时间算作运动。"))
                 .foregroundStyle(.secondary).font(.callout)
             HStack(spacing:12) {
-                Button("导入训练"){bind=false;showPicker=true}.disabled(importer.busy)
-                Button(selected==nil ? "关联导出文件":"更换关联文件"){bind=true;showPicker=true}.disabled(importer.busy)
+                Button(L("导入训练")){bind=false;showPicker=true}.disabled(importer.busy)
+                Button(L(selected==nil ? "关联导出文件":"更换关联文件")){bind=true;showPicker=true}.disabled(importer.busy)
                 if selected != nil {
-                    Button("解除关联"){importer.unbind(host)}
+                    Button(L("解除关联")){importer.unbind(host)}
                 }
             }
             if let selected {
-                Text("已关联「\(URL(fileURLWithPath:selected.path).lastPathComponent)」。每五分钟检查一次，只在这个文件更新后重新导入。")
+                Text(L("已关联「\(URL(fileURLWithPath:selected.path).lastPathComponent)」。每五分钟检查一次，只在这个文件更新后重新导入。"))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }
             if !selectionError.isEmpty || !importer.status.isEmpty {
@@ -124,15 +125,15 @@ struct WorkoutImportCard:View {
                     .font(.callout).fixedSize(horizontal:false,vertical:true)
             }
             InlineDetails("运动目标与导入说明",isExpanded:$details){
-                Stepper("每日目标 \(goal) 分钟",value:Binding(get:{host.workoutGoal},set:{value in
+                Stepper(L("每日目标 \(goal) 分钟"),value:Binding(get:{host.workoutGoal},set:{value in
                     host.editLife{
                         var smart=$0.smartPreferences ?? SmartPreferences()
                         smart.exerciseGoal=value
                         $0.smartPreferences=smart
                     }
                 }),in:5...240,step:5)
-                Text("在 iPhone「健康」的摘要页点头像，选「导出所有健康数据」，把 ZIP 或其中的导出 XML 放到 Mac 上。Apple Watch 训练需先同步到 iPhone。")
-                Text("只在本机读取训练类型、时间和活动时长。关联后请用新的导出文件替换原文件，其他位置不会被扫描。解除关联保留已导入记录。")
+                Text(L("在 iPhone「健康」的摘要页点头像，选「导出所有健康数据」，把 ZIP 或其中的导出 XML 放到 Mac 上。Apple Watch 训练需先同步到 iPhone。"))
+                Text(L("只在本机读取训练类型、时间和活动时长。关联后请用新的导出文件替换原文件，其他位置不会被扫描。解除关联保留已导入记录。"))
             }
         }.lifeCard(compact:true)
         .fileImporter(isPresented:$showPicker,allowedContentTypes:[.xml,.zip]) { result in

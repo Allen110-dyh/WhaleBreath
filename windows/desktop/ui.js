@@ -40,7 +40,7 @@ function landscape(i){
  return `<svg viewBox="0 0 1100 192" class=land preserveAspectRatio="none"><circle cx="749" cy="65" r="36" fill="#fffbdb"/>${i===1?tree:stars}${waves}${i===2?'<ellipse cx="749" cy="65" rx="65" ry="10" fill="none" stroke="white" stroke-width="3" transform="rotate(-14 749 65)"/>':''}</svg>`
 }
 function sidebar(){
- return `<div class=brand><i class=logo></i><span>鲸鲸有条</span></div>`+nav.map((n,i)=>btn('tab:'+i,ico(n)+'<span>'+n+'</span>','nav '+(i===tab?'on':''),n)).join('')+`<div class=foot><p class=sub>主题 · ${cats[p().theme]} · ${themes[p().theme]}</p><div class=row style="margin-top:12px;gap:7px">${cats.map((n,i)=>`<button class="dot ${p().theme===i?'sel':''}" style="--c:${team[i]}" data-a="theme:${i}" title="${n}" aria-label="${n}"></button>`).join('')}</div></div>`
+ return `<div class=brand><i class=logo></i><span>鲸鲸有条</span></div>`+nav.map((n,i)=>btn('tab:'+i,ico(n)+'<span>'+n+'</span>','nav '+(i===tab?'on':''),n)).join('')+`<div class=foot><p class=sub>主题 · ${AppI18n.translate(cats[p().theme],p().language)} · ${AppI18n.translate(themes[p().theme],p().language)}</p><div class=row style="margin-top:12px;gap:7px">${cats.map((n,i)=>`<button class="dot ${p().theme===i?'sel':''}" style="--c:${team[i]}" data-a="theme:${i}" title="${n}" aria-label="${n}"></button>`).join('')}</div></div>`
 }
 function render(keep=true){
  const main=$('#view'),y=keep?main.scrollTop:0,grid=$('.daygrid'),top=keep&&grid?grid.scrollTop:null
@@ -55,18 +55,19 @@ function render(keep=true){
 }
 function task(t,d=t.date||today(),compact=false){
  const done=completed(t,d)
- return `<div class="task ${done?'done':''}" style="--c:${colors[t.domain]}" draggable=true data-id="${t.id}" data-date="${d}"><button title="${done?'重新打开':'完成'}" class=check data-a="check:${t.id}:${d}">${done?'✓':''}</button><div class=grow data-a="edit:${t.id}" style="cursor:pointer"><strong>${esc(t.title)}</strong><div class=sub>${t.date?(d===today()?'今天':d.slice(5))+' '+(t.time?(t.time+' – '+hh(minute(t.time)+t.minutes)):'全天'):'未排期'}${t.repeat&&t.repeat!=='单次'?' · '+esc(t.repeat):''}${t.fixed?' · 固定':''}${t.steps?.length?' · '+t.steps.filter(x=>x.date).length+'/'+t.steps.length+' 步':''}</div></div>${t.url?bare('link:'+t.id,'原文'):''}${!compact&&t.repeat!=='单次'?bare('except:'+t.id+':'+d,'单次'):''}${bare('edit:'+t.id,ico('笔'),'编辑'+t.title)}</div>`
+ return `<div class="task ${done?'done':''}" style="--c:${colors[t.domain]}" draggable=true data-id="${t.id}" data-date="${d}"><button title="${done?'重新打开':'完成'}" class=check data-a="check:${t.id}:${d}">${done?'✓':''}</button><div class=grow data-a="edit:${t.id}" style="cursor:pointer"><strong>${userText(t.title)}</strong><div class=sub>${t.date?(d===today()?'今天':d.slice(5))+' '+(t.time?(t.time+' – '+hh(minute(t.time)+t.minutes)):'全天'):'未排期'}${t.repeat&&t.repeat!=='单次'?' · '+esc(t.repeat):''}${t.fixed?' · 固定':''}${t.steps?.length?' · '+t.steps.filter(x=>x.date).length+'/'+t.steps.length+' 步':''}</div></div>${t.url?bare('link:'+t.id,'原文'):''}${!compact&&t.repeat!=='单次'?bare('except:'+t.id+':'+d,'单次'):''}${bare('edit:'+t.id,ico('笔'),'编辑'+t.title)}</div>`
 }
+function userText(value){return '<span data-user-content>'+esc(value)+'</span>'}
 function dateCards(){
  let cards=db.dates.map(x=>({...x,...Whale.countdown(x,today())})).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||(a.n<0)-(b.n<0)||a.date.localeCompare(b.date))
- return card('倒数日',cards.length?`<div class="three">${cards.slice(0,allDates?undefined:3).map(x=>btn('date:'+x.id,`${ico('日')}<div class=grow><b>${esc(x.title)}${x.pinned?' ·':' '}</b><div class=sub>${x.date.slice(0,x.monthOnly?7:10)}</div></div><span class=sub>${x.n<0?'已过':x.n?'还有':''}</span><strong>${x.n?Math.abs(x.n):'今天'}</strong>${x.n?x.unit:''}`,'datecard')).join('')}</div>`:empty('把毕业、答辩或下一次旅行放在这里。'),`<div class=row>${cards.length>3?bare('moreDates',allDates?'收起':'展开其余 '+(cards.length-3)):''}${btn('date',ico('加')+'添加')}</div>`,'日')
+ return card('倒数日',cards.length?`<div class="three">${cards.slice(0,allDates?undefined:3).map(x=>btn('date:'+x.id,`${ico('日')}<div class=grow><b>${userText(x.title)}${x.pinned?' ·':' '}</b><div class=sub>${x.date.slice(0,x.monthOnly?7:10)}</div></div><span class=sub>${x.n<0?'已过':x.n?'还有':''}</span><strong>${x.n?Math.abs(x.n):'今天'}</strong>${x.n?x.unit:''}`,'datecard')).join('')}</div>`:empty('把毕业、答辩或下一次旅行放在这里。'),`<div class=row>${cards.length>3?bare('moreDates',allDates?'收起':'展开其余 '+(cards.length-3)):''}${btn('date',ico('加')+'添加')}</div>`,'日')
 }
 function home(){
  let d=today(),list=on(db,d),up=list.filter(x=>!completed(x,d)),done=list.filter(x=>completed(x,d)),g=now().getHours()
  let proposal=Whale.schedule(db,shift(d,1),0,3,1)
- const hero=`<div class=hero>${landscape(p().theme)}<div><strong>${now().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}</strong><h1>${g<6?'夜深了':g<11?'早上好':g<14?'中午好':g<18?'下午好':'晚上好'}</h1><div class="row wrap">${btn('mode','<span id=mode></span>','status')}<span class=hint>${esc(db.weather?.day===d?db.weather.text:'今天的节奏由你安排')}</span></div></div>${mascot()}</div>`
+ const hero=`<div class=hero>${landscape(p().theme)}<div><strong>${now().toLocaleDateString(p().language==='en'?'en-US':'zh-CN',{month:'long',day:'numeric',weekday:'long'})}</strong><h1>${g<6?'夜深了':g<11?'早上好':g<14?'中午好':g<18?'下午好':'晚上好'}</h1><div class="row wrap">${btn('mode','<span id=mode></span>','status')}<span class=hint>${userText(db.weather?.day===d?db.weather.text:'今天的节奏由你安排')}</span></div></div>${mascot()}</div>`
  const quick=`<div class=search>${ico('搜')}<input id="quick" placeholder="搜索、记待办或问小鲸" value="${esc(query)}"><div class=row id=qbtn>${quickBtns()}</div>${primary('mic',ico('麦'))}</div><div id=results hidden></div>`
- const todayCard=card('今日聚焦',(up.length?up.map(x=>task(x,d,true)).join(''):empty('今天的时间还很充裕，可以把最想推进的一件事排进来。'))+`<div class="bar" style="margin:14px 0">${bare('plan:0','已完成 '+done.length+' · 未排期 '+unplaced().length)}${btn('edit',ico('加')+'新建')}</div>`+(proposal.length?`<div class=stack style="background:var(--soft);padding:14px;border-radius:14px"><div class=bar><b class=accent>明天预排</b>${bare('schedule:tomorrow','查看建议')}</div>${proposal.map(t=>`<div class=hint>${t.time}　${esc(t.title)}</div>`).join('')}</div>`:''),bare('plan:1','打开计划 ↗'),'计划')
+ const todayCard=card('今日聚焦',(up.length?up.map(x=>task(x,d,true)).join(''):empty('今天的时间还很充裕，可以把最想推进的一件事排进来。'))+`<div class="bar" style="margin:14px 0">${bare('plan:0','已完成 '+done.length+' · 未排期 '+unplaced().length)}${btn('edit',ico('加')+'新建')}</div>`+(proposal.length?`<div class=stack style="background:var(--soft);padding:14px;border-radius:14px"><div class=bar><b class=accent>明天预排</b>${bare('schedule:tomorrow','查看建议')}</div>${proposal.map(t=>`<div class=hint>${t.time}　${userText(t.title)}</div>`).join('')}</div>`:''),bare('plan:1','打开计划 ↗'),'计划')
  const side=card('工作节奏',`<div class=bar><strong id=worktime class=metric></strong>${btn('focus','<span id=focusText></span>')}</div><div class=progress style="margin:9px 0 13px;--c:var(--brand)"><i id=workbar></i></div><div class="bar">${btn('log:water','喝水 '+tally('water')+'/'+p().water)}${bare('rest',live.remaining>0?'提前结束':'现在休息')}</div>`,bare('set:3','调整'),'钟')+card('早晚报',Whale.summary(db,g>=18).slice(0,2).map(x=>`<p class=hint>${esc(x)}</p>`).join('')+`<div style="margin-top:11px">${bare('readBrief',ico('播')+'收听简报')}</div>`,bare('tab:2','打开早晚报 ↗'),'早晚报')
  return hero+quick+dateCards()+`<div class=two><div class=stack>${todayCard}</div><div class=stack>${side}</div></div>`
 }
@@ -95,7 +96,7 @@ function calendarView(){
  let month=mode===3,ds=mode===2?monday(anchor):month?monday(anchor.slice(0,7)+'-01'):anchor
  const dates=Array.from({length:month?42:mode===2?7:3},(_,i)=>shift(ds,i))
  let head=`<div class=bar><div class=row>${btn('move:-1','‹')}<b>${month?anchor.slice(0,7):ds+' 至 '+dates.at(-1).slice(5)}</b>${btn('move:1','›')}${bare('today','今天')}</div><div class=row>${month?'':btn('compactHours',p().compactHours?'舒展视图':'紧凑视图')+btn('fold','折叠时段')+btn('usage:'+anchor,'活动明细')}${btn('ics','日历同步')}</div></div>`
- if(month)return head+`<div class=month>${Array.from('一二三四五六日',s=>'<span>周'+s+'</span>').join('')}${dates.map(d=>{let tasks=on(db,d);return btn('day:'+d,'<b>'+Number(d.slice(-2))+'</b>'+tasks.slice(0,2).map(t=>`<small>${esc(t.time)} ${esc(t.title)}</small>`).join('')+(tasks.length>2?'<small>另有 '+(tasks.length-2)+' 项</small>':''),d===today()?'current':d.slice(0,7)===anchor.slice(0,7)?'':'out')}).join('')}</div>`
+ if(month)return head+`<div class=month>${(p().language==='en'?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:Array.from('一二三四五六日',s=>'周'+s)).map(s=>'<span>'+s+'</span>').join('')}${dates.map(d=>{let tasks=on(db,d);return btn('day:'+d,'<b>'+Number(d.slice(-2))+'</b>'+tasks.slice(0,2).map(t=>`<small>${esc(t.time)} ${userText(t.title)}</small>`).join('')+(tasks.length>2?'<small>另有 '+(tasks.length-2)+' 项</small>':''),d===today()?'current':d.slice(0,7)===anchor.slice(0,7)?'':'out')}).join('')}</div>`
  let axis=calendarAxis=Whale.axis(db,dates,p().compactHours?50:mode===2?92:112)
  const y=axis.y
  const overlay=p().activity?p().overlay:'仅计划'
@@ -109,12 +110,12 @@ function calendarView(){
    active=active.filter(x=>x.end>a);let col=0;while(active.some(x=>x.col===col))col++
    active.push({end:b,col})
    const count=Math.max(col+1,...blocks.filter(([s,e])=>e>a&&s<b).map(([s])=>blocks.filter(([x,z])=>x<=Math.max(s,a)&&z>Math.max(s,a)).length))
-   return `<button draggable=true class=slot data-id="${t.id}" data-date="${d}" data-a="edit:${t.id}" title="${esc(t.title)}" style="--c:${colors[t.domain]};top:${y(a)}px;height:${Math.max(10,y(b)-y(a)-1)}px;left:${col*100/count}%;width:${100/count}%">${completed(t,d)?'✓ ':''}${esc(t.title)}<br>${hh(a)}–${hh(b)}</button>`
+   return `<button draggable=true class=slot data-id="${t.id}" data-date="${d}" data-a="edit:${t.id}" title="${esc(t.title)}" style="--c:${colors[t.domain]};top:${y(a)}px;height:${Math.max(10,y(b)-y(a)-1)}px;left:${col*100/count}%;width:${100/count}%">${completed(t,d)?'✓ ':''}${userText(t.title)}<br>${hh(a)}–${hh(b)}</button>`
   }).join('')
   return `<div class=lane data-lane="${d}">${ruler.replace(/HH\d+HH/g,'')}${gaps}${used}${tasks}${d===today()?`<div class=now style="top:${y(minute(clock()))}px"></div>`:''}</div>`
  }).join('')
  return head+`<div class=bar>${seg('layer',['仅计划','叠加显示','仅实际'],['仅计划','叠加显示','仅实际'].indexOf(overlay))}<span class=sub>${p().activity?'按用途合并活动 · 双击空白新建':'活动记录已关闭 · 拖动日程即可改期'}</span></div>
- <div class=calendar><div class="daygrid grow" style="--days:${dates.length}"><div class=cap>时间</div>${dates.map(d=>`<div class="cap ${today()===d?'current':''}">${bare('usage:'+d,'日一二三四五六'[date(d).getDay()]+' '+d.slice(5))}${on(db,d).filter(t=>!t.time).map(t=>'<small>'+esc(t.title)+'</small>').join('')}</div>`).join('')}
+ <div class=calendar><div class="daygrid grow" style="--days:${dates.length}"><div class=cap>时间</div>${dates.map(d=>`<div class="cap ${today()===d?'current':''}">${bare('usage:'+d,'日一二三四五六'[date(d).getDay()]+' '+d.slice(5))}${on(db,d).filter(t=>!t.time).map(t=>'<small>'+userText(t.title)+'</small>').join('')}</div>`).join('')}
  <div class=lane style="height:${y(1440)}px">${ruler.replace(/HH(\d+)HH/g,(_,v)=>pad(v)+':00')}${gaps}</div>${lanes}</div>
  ${unplaced().length?`<aside class="card pool"><strong>未排期</strong>${unplaced().map(t=>task(t,'',true)).join('')}</aside>`:''}</div>`
 }
@@ -122,18 +123,18 @@ function research(){
  const active=db.projects.find(t=>t.id===projectID)||db.projects.find(x=>!x.archived)||db.projects[0]
  if(!active)return card('科研档案',empty('新建课题，记录阶段目标、资料来源和下一步。'),'','书')
  projectID=active.id
- const list=db.projects.map(x=>btn('choose:'+x.id,esc(x.title)+(x.archived?' · 已归档':''),x.id===projectID?'primary':'')).join('')
- return `<div class="row wrap">${list}</div>`+card(esc(active.title),
+ const list=db.projects.map(x=>btn('choose:'+x.id,userText(x.title)+(x.archived?' · 已归档':''),x.id===projectID?'primary':'')).join('')
+ return `<div class="row wrap">${list}</div>`+card(userText(active.title),
  `<div class=hint>${esc([active.stage,active.from,active.to,active.notes].filter(Boolean).join(' · '))}</div><h3 style="margin-top:16px">研究目标</h3>${Whale.goalRows(active.goals).map(t=>`<div class=planline><span class=pill>${esc(t.timing||'待定')}</span><span>${esc(t.body)}</span></div>`).join('')}
  <div class="row wrap">${btn('editFor:'+active.id,'添加课题事项')}${btn('track','追踪资料')}${btn('digest','科研日报')}</div>`,btn('project:'+active.id,'编辑课题'),'书')+
  card('进展与反馈',`<div class="row wrap">${select('noteKind',['进展','阶段','目标','导师反馈','待解决','下一步'],'进展') }<input id=note class=grow placeholder="给这个课题补一笔">${primary('researchNote','记录')}</div>`+
- (active.records||[]).map(x=>row('<small>'+x.date+' · '+esc(x.kind)+'</small><p>'+esc(x.text)+'</p>',bare('toTask:'+x.id,'转待办')+bare('resolved:'+x.id,x.closed?'已处理':'处理')+bare('deleteNote:'+x.id,ico('叉'),'移除'))).join(''),'','笔')+
+ (active.records||[]).map(x=>row('<small>'+x.date+' · '+esc(x.kind)+'</small><p>'+userText(x.text)+'</p>',bare('toTask:'+x.id,'转待办')+bare('resolved:'+x.id,x.closed?'已处理':'处理')+bare('deleteNote:'+x.id,ico('叉'),'移除'))).join(''),'','笔')+
  card('关联的事项',db.tasks.filter(x=>x.project===active.id).map(t=>task(t)).join('')||empty('暂未关联事项。'),'','计划')+
- card('资料追踪',(active.sources||[]).map(s=>row(esc(s.title)+'<br><small>'+esc(s.kind)+'</small>',btn('scan:'+s.id,'检查更新')+bare('forgetSource:'+s.id,'移除'))).join('')+library(active.id),btn('track','添加来源'),'书')
+ card('资料追踪',(active.sources||[]).map(s=>row(userText(s.title)+'<br><small>'+esc(s.kind)+'</small>',btn('scan:'+s.id,'检查更新')+bare('forgetSource:'+s.id,'移除'))).join('')+library(active.id),btn('track','添加来源'),'书')
 }
 function library(project){
  let rows=db.library.filter(x=>!project||x.project===project)
- return `<input id=filterShelf placeholder="查标题、摘要、笔记" style="margin:12px 0;width:100%">`+rows.map(x=>`<div class="line shelf"><div class=grow><b>${esc(x.title)}</b><p class=hint>${esc(x.text)}</p></div><div class="row wrap">${x.url?bare('original:'+x.id,'原文'):''}${bare('readTask:'+x.id,'转待办')}${bare('discuss:'+x.id,'追问')}${bare('unsave:'+x.id,'移除')}</div></div>`).join('')+(rows.length?'':empty('收藏资料或记下一段文字，之后可在今日中检索。'))
+ return `<input id=filterShelf placeholder="查标题、摘要、笔记" style="margin:12px 0;width:100%">`+rows.map(x=>`<div class="line shelf"><div class=grow><b>${userText(x.title)}</b><p class=hint>${userText(x.text)}</p></div><div class="row wrap">${x.url?bare('original:'+x.id,'原文'):''}${bare('readTask:'+x.id,'转待办')}${bare('discuss:'+x.id,'追问')}${bare('unsave:'+x.id,'移除')}</div></div>`).join('')+(rows.length?'':empty('收藏资料或记下一段文字，之后可在今日中检索。'))
 }
 function briefing(){
  if(showLibrary)return card('个人资料库',library(),btn('library','返回新闻')+primary('collect','添加笔记'),'书')
@@ -144,8 +145,8 @@ function briefing(){
 }
 function newsList(rows){
  return rows.map(x=>`<article class=stack style="gap:6px;border-top:1px solid var(--edge);padding:14px 0"><div class="row wrap"><span class=pill>${esc(x.topic)}</span><small>${esc(x.source)}　${esc(x.time)}</small></div>
- <button class=source data-a="original:${x.id}">${esc(x.title)} ↗</button>
- <p class=hint>${esc(x.text)}</p>
+ <button class=source data-a="original:${x.id}">${userText(x.title)} ↗</button>
+ <p class=hint>${userText(x.text)}</p>
  <div class="row wrap">${bare('readTask:'+x.id,'加入阅读待办') }${bare('saveRef:'+x.id,'收藏') }${bare('discuss:'+x.id,'问小鲸')}${bare('markRead:'+x.id,db.newsRead.includes(x.url)?'已读':'标为已读')}</div></article>`).join('')||empty('暂无近期资讯。可以刷新，或在设置中调整来源。')
 }
 const tally=(k,d=today())=>db.logs.filter(x=>x.date===d&&x.kind===k).reduce((n,x)=>n+(x.qty||1),0)
@@ -156,7 +157,7 @@ function radar(r){
 }
 function wellness(){
  let html=seg('health',healthPages,health)
- if(health===2)return html+card('睡前微日记',`<div class=stack>${area('journal','','明天首先做哪一件事？')}<div class=row>${primary('diary','保存文字')}${btn('dictate','语音记录')}${btn('note','随手记')}</div></div>`+db.notes.slice(0,50).map(n=>row('<small>'+n.date+' · '+esc(n.kind)+'</small><p>'+esc(n.text)+'</p>',bare('noteTask:'+n.id,'转待办')+bare('deleteJournal:'+n.id,'移除'))).join(''),'','笔')+card('身心练习',`<div class="row wrap">${btn('exercise:0','60 秒微拉伸') }${btn('exercise:1','正念微笑') }${btn('exercise:2','4-7-8 呼吸') }${btn('exercise:3','体态自检')}</div>`,'','健康与成长')
+ if(health===2)return html+card('睡前微日记',`<div class=stack>${area('journal','','明天首先做哪一件事？')}<div class=row>${primary('diary','保存文字')}${btn('dictate','语音记录')}${btn('note','随手记')}</div></div>`+db.notes.slice(0,50).map(n=>row('<small>'+n.date+' · '+esc(n.kind)+'</small><p>'+userText(n.text)+'</p>',bare('noteTask:'+n.id,'转待办')+bare('deleteJournal:'+n.id,'移除'))).join(''),'','笔')+card('身心练习',`<div class="row wrap">${btn('exercise:0','60 秒微拉伸') }${btn('exercise:1','正念微笑') }${btn('exercise:2','4-7-8 呼吸') }${btn('exercise:3','体态自检')}</div>`,'','健康与成长')
  const r=Whale.progress(db,today())
  const rules=['完成成果计一天，子步骤或 25 分钟有效科研专注各计半天','运动计一天，起身与拉伸累计 '+p().move+' 次计一天','自护 '+p().careKinds+' 类计一天，喝水 '+p().water+' 杯合为一类','放松活动计一天，呼吸或确认休息各计半天','阅读计一天，新闻每篇四分之一天，每日最多两篇']
  html+=card('本周五维雷达',`<div class=two>${radar(r)}<div>${domains.map((n,i)=>row(`<b>${n}</b><p class=sub>${rules[i]}</p>`,`<b style="color:${colors[i]}">${p().goals[i]?r.scores[i].toFixed(1)+' / 20':'仅记录'}</b>`)).join('')}</div></div><div class=bar><span class=hint>每天最多计 1 天，进度按个人周目标折算。</span><b class=metric>${r.total.toFixed(1)} / ${r.cap}</b></div>`,btn('goals','周目标')+btn('manual','＋ 补记'),'图')
@@ -164,7 +165,7 @@ function wellness(){
  const mins=db.logs.filter(l=>l.kind==='sport'&&l.date===today()).reduce((n,x)=>n+x.minutes,0)
  const saved=db.logs.filter(l=>l.kind==='sport').slice(-10).reverse()
  return html+card('今天的习惯',`<div class=three>${[...Object.keys(p().intervals),...p().customHabits].map(k=>btn('log:'+k,esc(names[k]||k)+'　'+tally(k)+(k==='water'?'/'+p().water:'')+' ＋')).join('')}</div>`,btn('customHabit','自定义'),'健康与成长')+
- card('运动记录',`<b>${mins} / ${p().exercise} 分钟</b>　<small>Apple 健康导出 ZIP / XML、GPX、运动 CSV</small>${saved.map(x=>row(esc(x.title),esc(x.date)+' · '+x.minutes+' 分钟')).join('')}`,btn('workout','导入训练')+btn('manual','补记'),'钟')+
+ card('运动记录',`<b>${mins} / ${p().exercise} 分钟</b>　<small>Apple 健康导出 ZIP / XML、GPX、运动 CSV</small>${saved.map(x=>row(userText(x.title),esc(x.date)+' · '+x.minutes+' 分钟')).join('')}`,btn('workout','导入训练')+btn('manual','补记'),'钟')+
  card('今天的节奏',`<div class=bar><span>休息 ${tally('rest')} 次　跳过 ${tally('skip')} 次　专注 ${tally('focus')} 分钟</span>${primary('focus','<span id=focusText></span>')}</div>`,btn('usage:'+today(),'活动明细'),'图')
 }
 
@@ -175,7 +176,7 @@ function options(){
  switch(settings){
  case 0:return h+card('主题',`<div class=grid6>${cats.map((name,i)=>`<button data-a="theme:${i}" class="choice ${p().theme===i?'sel':''}" style="background:color-mix(in srgb,${team[i]} 13%,var(--solid))">${mascot(i).replaceAll('button','span').replace('data-a="pet"','')}<b>${name} · ${themes[i]}</b></button>`).join('')}</div>`+option('dark','明暗模式',['跟随系统','浅色','深色'])+toggle('motion','动画')+toggle('startup','登录时启动')+row('天气城市',btn('city',esc(p().city||'选择城市'))),'','设置')+
  card('桌面伙伴',option('pet','显示时机',['常驻','仅休息','隐藏'])+number('petSize','大小 %',60,155)+toggle('petSound','互动声音')+number('catVolume','小猫音量 %',0,100)+row('拖动移动，右键可换猫或互动',btn('pet','互动')+bare('resetPet','复位')),'','星')
- case 1:return h+card('声音与播报',`<p class=hint>每天 00:00–09:00 固定静音。${Date.now()<p().quietTo?'当前手动静音中。':''}</p>`+toggle('speak','日程语音与早晚报')+toggle('careSpeak','休息时语音提示')+toggle('reply','朗读助手回复')+toggle('continuous','回答后再听一句')+toggle('chime','提示音')+option('tone','提醒音',['轻铃','木音','水滴','陶瓷','竖琴'])+number('volume','播报音量 %',0,100)+row('语速',input('p.speed',p().speed,'','number','min=".65" max="1.6" step=".05"'))+option('engine','语音引擎',['系统语音','离线普通话','微软 Edge','Azure'])+option('voice','对话音色',voices)+option('briefVoice','简报音色',['跟随对话',...voices])+row('普通话语音包',btn('runtime','配置语音')+btn('tryVoice','试听'))+row('发音词典',btn('terms','编辑'))+row('临时静音',btn('mute',Date.now()<p().quietTo?'取消静音':'安静到明早')),'','麦')+
+ case 1:return h+card('声音与播报',`<p class=hint>按设置的静音时段执行。${Date.now()<p().quietTo?'当前手动静音中。':''}</p>`+toggle('speak','日程语音与早晚报')+toggle('careSpeak','休息时语音提示')+toggle('reply','朗读助手回复')+toggle('continuous','回答后再听一句')+toggle('chime','提示音')+option('tone','提醒音',['轻铃','木音','水滴','陶瓷','竖琴'])+number('volume','播报音量 %',0,100)+row('语速',input('p.speed',p().speed,'','number','min=".65" max="1.6" step=".05"'))+option('engine','语音引擎',['系统语音','离线普通话','微软 Edge','Azure'])+option('voice','对话音色',voices)+option('briefVoice','简报音色',['跟随对话',...voices])+row('普通话语音包',btn('runtime','配置语音')+btn('tryVoice','试听'))+row('发音词典',btn('terms','编辑'))+row('临时静音',btn('mute',Date.now()<p().quietTo?'取消静音':'安静到明早')),'','麦')+
  card('语音输入',toggle('automaticVoice','停顿后自动发送')+number('pauseSeconds','停顿秒数',1,10)+option('recordKey','全局录音　'+esc(hotkeys.mic||''),['Ctrl+Shift+R','Ctrl+Alt+R','Ctrl+Shift+Space','关闭'])+option('paletteKey','打开指令栏　'+esc(hotkeys.palette||''),['Ctrl+Shift+K','Ctrl+Alt+K','Alt+Shift+Space','关闭'])+empty('安装中文语音识别语言包并允许桌面应用使用麦克风。全局录音按一次开始，再按一次提交。'),'','麦')
  case 2:return h+card('每日播报',['早报','睡前安排','午间提醒'].map((n,i)=>row(box('p.'+['morning','evening','midday'][i],n,p()[['morning','evening','midday'][i]]),input('p.'+['am','pm','noon'][i],p()[['am','pm','noon'][i]],'','time'))).join('')+number('readLimit','每次最多朗读几条资讯',1,12)+row('早报栏目',btn('order','调整栏目与顺序')),'','钟')+
  card('主题与来源',toggle('news','自动采集每日新闻')+toggle('polish','使用所选 AI 提炼公开标题与摘要')+row('订阅主题',btn('topics','选择主题'))+p().sources.map((x,i)=>row(esc(x.name),bare('dropFeed:'+i,'移除'))).join('')+row('自定义订阅',btn('feed','新增 RSS')+btn('opml','导入 OPML'))+empty('不开启采集也能查看个人简报。AI 提炼会使用你的服务商额度。'),'','早晚报')
@@ -183,7 +184,7 @@ function options(){
  card('日常提醒',option('care','提醒时机',['智能合并','休息或空闲','只在休息','关闭'])+number('away','闲置几分钟视为离席',1,60)+toggle('autoReset','离席足够久重置本轮')+toggle('autoReturn','休息到点自动返回')+toggle('keepVideo','休息时避开全屏和播放器画面')+number('water','每日喝水目标（杯）',1,24)+number('exercise','每日运动目标（分钟）',1,240)+row('自定义间隔与启用项',btn('care','调整')),'','健康与成长')+
  card('活动时间线',toggle('activity','保存前台应用时段')+number('retain','记录保留天数',1,365)+toggle('attention','专注与切换识别')+number('sensitivity','45 秒内的切换阈值',3,15)+row('只存应用名和分类，不读取窗口标题',btn('privacy','管理记录')),'','图')
  case 4:return h+card('智能管家与自由度',option('execution','执行方式',['自动执行','重排前确认','纯顾问'])+toggle('autoPlan','按空档自动安排未排期待办')+option('learn','习惯学习',['自适应','只观察','关闭'])+number('nudgeLimit','每日主动建议上限',0,8)+toggle('coaching','习惯建议')+row('已学习的时间偏好',btn('patterns','查看或重置'))+row('自动排程记录',btn('history','查看调整')),'','模型')+
- card('记忆本',db.notes.filter(x=>x.kind==='记忆').map(x=>row(esc(x.text),bare('deleteJournal:'+x.id,'删除'))).join('')||empty('保存长期偏好，参与本机检索。'),btn('memory','记一条'),'书')
+ card('记忆本',db.notes.filter(x=>x.kind==='记忆').map(x=>row(userText(x.text),bare('deleteJournal:'+x.id,'删除'))).join('')||empty('保存长期偏好，参与本机检索。'),btn('memory','记一条'),'书')
  case 5:return h+card('模型与密钥',row(esc(p().provider)+' · '+esc(p().model||'尚未选择模型'),btn('model','选择模型'))+toggle('share','对话时附加本地计划摘要和记忆')+empty('计划、提醒和基础口语指令可离线使用。云端对话会发送最近几轮消息。密钥用 Windows 当前账户加密保存。'),'','模型')+
  card('外部连接',toggle('watch','读取本机 ActivityWatch 活跃区间')+row('127.0.0.1:5600',btn('watch','测试连接'))+row('系统日历与任务',btn('ics','导入 / 导出'))+row('手机健康记录',btn('workout','导入运动'))+row('计划、日记、课题与习惯',btn('backup','导出')+btn('restore','导入')),'','日')
  }
@@ -200,7 +201,7 @@ function searchResults(term){
  ].slice(0,12)
 }
 function messageList(){
- return (db.chats.find(t=>t.id===thread)?.messages||[]).map(m=>`<div class="bubble ${m.user?'you':''}">${esc(m.text)}${m.user?'':`<div class=row>${bare('speak:'+m.id,'朗读')}${bare('copy:'+m.id,'复制')}</div>`}</div>`).join('')
+ return (db.chats.find(t=>t.id===thread)?.messages||[]).map(m=>`<div class="bubble ${m.user?'you':''}">${userText(m.text)}${m.user?'':`<div class=row>${bare('speak:'+m.id,'朗读')}${bare('copy:'+m.id,'复制')}</div>`}</div>`).join('')
 }
 function drawChat(){
  const drawer=$('#drawer');drawer.hidden=!chatOpen;if(!chatOpen)return

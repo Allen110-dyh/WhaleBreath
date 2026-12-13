@@ -1,42 +1,43 @@
 import SwiftUI
 
 struct CalendarFoldEditor:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @Binding var settings:CalendarFold
     @Environment(\.dismiss) private var dismiss
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
-            Toggle("折叠空闲时段",isOn:$settings.enabled).font(.headline).toggleStyle(.switch)
+            Toggle(L("折叠空闲时段"),isOn:$settings.enabled).font(.headline).toggleStyle(.switch)
                 .accessibilityIdentifier("plan.fold.enabled")
-            Text("三日和周视图共用。任意一天有活动，相关时间会自动保留。结束时间早于开始时间表示跨夜。")
+            Text(L("三日和周视图共用。任意一天有活动，相关时间会自动保留。结束时间早于开始时间表示跨夜。"))
                 .font(.system(size:13)).fixedSize(horizontal:false,vertical:true)
             ScrollView {
                 VStack(spacing:8) {
                     ForEach(settings.periods.indices,id:\.self) { index in
                         HStack(spacing:10) {
-                            DatePicker("开始",selection:clock(index,\.start),displayedComponents:.hourAndMinute)
-                                .accessibilityLabel("开始时间")
-                            Text("至").foregroundStyle(.secondary)
-                            DatePicker("结束",selection:clock(index,\.end),displayedComponents:.hourAndMinute)
-                                .accessibilityLabel("结束时间")
+                            DatePicker(L("开始"),selection:clock(index,\.start),displayedComponents:.hourAndMinute)
+                                .accessibilityLabel(L("开始时间"))
+                            Text(L("至")).foregroundStyle(.secondary)
+                            DatePicker(L("结束"),selection:clock(index,\.end),displayedComponents:.hourAndMinute)
+                                .accessibilityLabel(L("结束时间"))
                             Spacer(minLength:2)
                             Button {settings.periods.remove(at:index)} label:{Image(systemName:"minus.circle")}
-                                .buttonStyle(.plain).accessibilityLabel("移除此时段")
+                                .buttonStyle(.plain).accessibilityLabel(L("移除此时段"))
                         }.labelsHidden().environment(\.locale,Locale(identifier:"en_GB")).frame(minHeight:30)
                     }
                 }
             }.frame(height:min(174,CGFloat(settings.periods.count)*38)).disabled(!settings.enabled)
             if settings.periods.contains(where:{$0.start==$0.end}) {
-                Text("起止时间相同的时段会保持展开。").font(.callout)
+                Text(L("起止时间相同的时段会保持展开。")).font(.callout)
             }
             HStack {
-                Button("添加时段"){
+                Button(L("添加时段")){
                     let empty=settings.periods.isEmpty
                     settings.periods.append(.init(start:empty ? 0:720,end:empty ? 480:780))
                     settings.enabled=true
                 }
-                Button("恢复默认"){settings=CalendarFold()}.buttonStyle(.link)
+                Button(L("恢复默认")){settings=CalendarFold()}.buttonStyle(.link)
                 Spacer()
-                Button("完成"){dismiss()}.keyboardShortcut(.defaultAction)
+                Button(L("完成")){dismiss()}.keyboardShortcut(.defaultAction)
             }
         }.padding(18).frame(width:364)
     }
@@ -54,6 +55,7 @@ struct CalendarFoldEditor:View {
 }
 
 struct CalendarRuler:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let axis:CalendarAxis
     var body:some View {
         VStack(alignment:.trailing,spacing:0) {
@@ -73,6 +75,7 @@ struct CalendarRuler:View {
 }
 
 struct FoldMarks:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let axis:CalendarAxis
     var used:Set<Range<Int>>=[]
     let expand:()->Void
@@ -83,15 +86,15 @@ struct FoldMarks:View {
                     HStack(spacing:6) {
                         if band.height>=19 {
                             Image(systemName:"arrow.up.and.down")
-                            Text(band.label+(used.contains(band.id) ? " 有使用记录 · 展开":" 已折叠 · 展开")).monospacedDigit()
+                            Text(L(band.label+(used.contains(band.id) ? " 有使用记录 · 展开":" 已折叠 · 展开"))).monospacedDigit()
                         } else { Capsule().frame(height:min(2,band.height)) }
                     }.font(.system(size:13,weight:.medium)).foregroundStyle(.tint)
                         .frame(maxWidth:.infinity).frame(height:band.height)
                         .background(Color.accentColor.opacity(0.12),in:RoundedRectangle(cornerRadius:7))
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).offset(y:band.y)
-                    .accessibilityLabel("展开空闲时段 "+band.label)
-                    .help("临时展开所有折叠时段")
+                    .accessibilityLabel(L("展开空闲时段 "+band.label))
+                    .help(L("临时展开所有折叠时段"))
             }
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
     }

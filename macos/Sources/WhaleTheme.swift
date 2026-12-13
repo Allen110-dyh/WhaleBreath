@@ -114,6 +114,7 @@ extension View {
 /// Resolution-independent artwork shared by the welcome banner and theme previews.
 /// The canvas is static; animation of the companion is independent.
 struct ThemeScenery: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let theme: WhaleTheme
     var miniature = false
     @Environment(\.colorScheme) private var scheme
@@ -267,6 +268,7 @@ struct ThemeScenery: View {
 }
 
 struct ThemeSelector: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host: LifeHost
     @ObservedObject private var state: LifeThemeState
     @Environment(\.colorScheme) private var scheme
@@ -290,7 +292,7 @@ struct ThemeSelector: View {
                                         .font(.system(size:17,weight:.medium)).padding(6)
                                 }
                             }
-                        Text(theme.name).font(.system(size:13,weight:.medium)).lineLimit(1).minimumScaleFactor(0.84).frame(height:18)
+                        Text(L(theme.name)).font(.system(size:13,weight:.medium)).lineLimit(1).minimumScaleFactor(0.84).frame(height:18)
                     }.frame(minWidth:0,maxWidth:.infinity).padding(5).contentShape(Rectangle())
                         .background(RoundedRectangle(cornerRadius:12).fill(theme.colors(scheme).accent.opacity(selected ? 0.11:0.025)))
                         .overlay(RoundedRectangle(cornerRadius:12).strokeBorder(theme.colors(scheme).accent.opacity(selected ? 0.88:0.16),lineWidth:selected ? 1.5:0.5))
@@ -302,13 +304,14 @@ struct ThemeSelector: View {
 }
 
 struct ThemeShortcuts: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host: LifeHost
     @ObservedObject private var state:LifeThemeState
     @Environment(\.colorScheme) private var scheme
     init(host:LifeHost) {self.host=host;state=host.themeState}
     var body: some View {
         VStack(alignment:.leading,spacing:9) {
-            Text("主题 · "+state.selected.name).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text(L("主题 · "+state.selected.name)).font(.caption.weight(.medium)).foregroundStyle(.secondary)
             HStack(spacing:3) {
                 ForEach(WhaleTheme.allCases) { item in
                     let selected=state.selected == item
@@ -317,7 +320,7 @@ struct ThemeShortcuts: View {
                             Circle().fill(item.colors(scheme).button).frame(width:18,height:18)
                             if selected {Image(systemName:"checkmark").font(.system(size:9,weight:.bold)).foregroundStyle(.white)}
                         }.frame(width:20,height:25).contentShape(Rectangle())
-                    }.buttonStyle(.plain).help(item.name).accessibilityLabel("切换到"+item.name)
+                    }.buttonStyle(.plain).help(item.name).accessibilityLabel(L("切换到"+item.name))
                         .accessibilityAddTraits(selected ? .isSelected:[])
                 }
             }

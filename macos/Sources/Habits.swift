@@ -1,6 +1,8 @@
 import Foundation
 
 struct Settings: Codable, Equatable {
+    var quietStart:String?, quietEnd:String?, language:String?
+    var quietEnabled:Bool?
     var wake = "08:30", workStart = "09:30", sleep = "23:45"
     var workMinutes = 50, restMinutes = 2, graceMinutes = 10, awayMinutes = 6, passiveMinutes = 60, modeMinutes = 120
     var eyeMinutes = 20, waterMinutes = 90, stretchMinutes = 65, smileMinutes = 150
@@ -160,14 +162,20 @@ enum LocalClock {
 }
 
 enum QuietHours {
-    static let start = "00:00", end = "09:00"
-    static let range = start + "–" + end
-    static let endMinute = 9 * 60
-    static let status = "静音至 " + end + "，提醒以文字显示。"
-
-    static func contains(_ t: Double, calendar: Calendar) -> Bool {
-        LocalClock.minute(Date(timeIntervalSince1970: t), calendar) < endMinute
+    private static let lock=NSLock()
+    private static var value=QuietSchedule()
+    static var schedule:QuietSchedule {
+        lock.lock();defer{lock.unlock()};return value
     }
+    static func configure(_ schedule:QuietSchedule) {
+        lock.lock();value=schedule;lock.unlock()
+    }
+    static var start:String {schedule.start}
+    static var end:String {schedule.end}
+    static var range:String {start+"–"+end}
+    static var endMinute:Int {schedule.endMinute}
+    static var status:String {schedule.enabled && start==end ? "全天静音，提醒以文字显示。":"当前静音，提醒以文字显示。"}
+    static func contains(_ t:Double,calendar:Calendar)->Bool {schedule.contains(Date(timeIntervalSince1970:t),calendar:calendar)}
 }
 
 final class HabitEngine {

@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
 private final class CatPanel:NSPanel {
@@ -106,7 +107,7 @@ extension LifeHost {
 
 @MainActor final class CatSurface:NSView {
     weak var host:LifeHost?
-    private var timer:Timer?
+    private var displayRefresh:CADisplayLink?
     private var fps=0
     private var previous=0.0
     private var pose=CatMotion()
@@ -122,6 +123,7 @@ extension LifeHost {
     private var manualUntil=0.0
     private var resting:CALayer?
     private weak var tailLayer:CALayer?
+    private weak var bodyLayer:CALayer?
     private weak var faceLayer:CALayer?
     private weak var lidLayer:CALayer?
     private weak var blinkLayer:CALayer?
@@ -153,10 +155,10 @@ extension LifeHost {
 
     func resume(){
         previous=ProcessInfo.processInfo.systemUptime
-        setAnimationRate(24);needsDisplay=true
+        setAnimationRate(60);needsDisplay=true
     }
     func pause(){
-        timer?.invalidate();timer=nil;fps=0
+        displayRefresh?.invalidate();displayRefresh=nil;fps=0
         wakeDrawing()
         clickedAt=nil;dragging=false;headTouch=false;pawTouch=false
     }
@@ -165,7 +167,7 @@ extension LifeHost {
             let transform=tailLayer?.presentation()?.transform ?? CATransform3DIdentity
             let eye=max(0.55*Double(lidLayer?.presentation()?.opacity ?? 0),Double(blinkLayer?.presentation()?.opacity ?? 0))
             let y=(faceLayer?.presentation()?.transform.m42 ?? 0)/max(0.1,factor)
-            pose.resumePose(rotation:atan2(transform.m12,transform.m11),blink:eye,faceOffset:y)
+            pose.resumePose(rotation:atan2(transform.m12,transform.m11),blink:eye,faceOffset:y,bodyScale:Double(bodyLayer?.presentation()?.transform.m22 ?? 1))
             CATransaction.begin();CATransaction.setDisableActions(true)
             resting.removeFromSuperlayer();self.resting=nil
             CATransaction.commit()
@@ -179,7 +181,7 @@ extension LifeHost {
         guard resting==nil,let layer else{return}
         let scale=max(1,(window?.backingScaleFactor ?? 2)*factor)
         guard let pieces=CatIdleLayers.make(pose:pose,bounds:bounds,scale:scale,reduced:reduced) else{return}
-        tailLayer=pieces.tail;faceLayer=pieces.face;lidLayer=pieces.half;blinkLayer=pieces.shut
+        tailLayer=pieces.tail;bodyLayer=pieces.body;faceLayer=pieces.face;lidLayer=pieces.half;blinkLayer=pieces.shut
         let group=pieces.group
         CATransaction.begin();CATransaction.setDisableActions(true)
         layer.addSublayer(group);resting=group;needsDisplay=true
@@ -187,14 +189,13 @@ extension LifeHost {
     }
     private func setAnimationRate(_ n:Int) {
         guard n != fps else{return}
-        fps=n;timer?.invalidate()
-        let source=Timer(timeInterval:1.0/Double(n),repeats:true){[weak self] _ in
-            MainActor.assumeIsolated {self?.frameTick()}
-        }
-        source.fireDate=Date().addingTimeInterval(1.0/Double(n))
-        source.tolerance=n>24 ? 0.001:0.004
-        timer=source;RunLoop.main.add(source,forMode:.common)
+        fps=n
+        if let displayRefresh {displayRefresh.preferredFrameRateRange=CAFrameRateRange(minimum:Float(min(n,30)),maximum:Float(n),preferred:Float(n));return}
+        let link=displayLink(target:self,selector:#selector(displayFrame(_:)))
+        link.preferredFrameRateRange=CAFrameRateRange(minimum:Float(min(n,30)),maximum:Float(n),preferred:Float(n))
+        displayRefresh=link;link.add(to:.main,forMode:.common)
     }
+    @objc private func displayFrame(_ sender:CADisplayLink){frameTick()}
     private func frameTick(){
         guard let window,window.isVisible else{pause();return}
         let now=ProcessInfo.processInfo.systemUptime,dt=now-previous
@@ -225,7 +226,7 @@ extension LifeHost {
         let interacting=pose.animatingCue || (pose.action != .idle && pose.action != .sleep)
         let lively=interacting || clickedAt != nil || now-lastMovement<0.7 || pose.transition<1 ||
             (tools ? pose.toolAlpha<0.98:pose.toolAlpha>0.02)
-        let active=lively ? 60:(pose.action == .sleep ? 12:24)
+        let active=lively ? min(120,window.screen?.maximumFramesPerSecond ?? 60):(pose.action == .sleep ? 24:60)
         setAnimationRate(reduced ? min(active,20):active)
         needsDisplay=true
     }
@@ -253,7 +254,7 @@ extension LifeHost {
         guard !reduced,clickedAt==nil,!dragging,ProcessInfo.processInfo.systemUptime>=manualUntil,
               pose.suggest(cue) else{return}
         wakeDrawing()
-        if timer != nil {setAnimationRate(60)}
+        if displayRefresh != nil {setAnimationRate(60)}
     }
     func perform(_ action:CatAction,save:Bool=true){
         if save {manualUntil=ProcessInfo.processInfo.systemUptime+10}
@@ -264,7 +265,7 @@ extension LifeHost {
         if save,let host,(host.life.desktopCat?.asleep ?? false) != (chosen == .sleep) {
             host.configureCat{$0.asleep=chosen == .sleep}
         }
-        if timer != nil {setAnimationRate(reduced ? 20:60)}
+        if displayRefresh != nil {setAnimationRate(reduced ? 20:60)}
         needsDisplay=true
     }
     override func mouseDown(with event:NSEvent){
@@ -368,14 +369,16 @@ extension LifeHost {
 }
 
 struct CatMenu:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     var body:some View {
-        Button {host.openCatPicker()}label:{Label("换只猫",systemImage:"pawprint.fill")}
-            .help("切换小猫、互动或调整音量").accessibilityIdentifier("companion.menu")
+        Button {host.openCatPicker()}label:{Label(L("换只猫"),systemImage:"pawprint.fill")}
+            .help(L("切换小猫、互动或调整音量")).accessibilityIdentifier("companion.menu")
     }
 }
 
 struct CatSettings:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var preferences:LifePreferencesState
     init(host:LifeHost){self.host=host;preferences=host.preferencesState}
@@ -383,23 +386,23 @@ struct CatSettings:View {
         let prefs=preferences.life.desktopCat ?? CatPreferences()
         return VStack(alignment:.leading,spacing:12) {
             CardHeading(title:"桌面小猫",symbol:"pawprint"){
-                Button("移回右下角"){host.configureCat{$0.x=nil;$0.y=nil}}
+                Button(L("移回右下角")){host.configureCat{$0.x=nil;$0.y=nil}}
             }
-            Picker("出现时机",selection:Binding(get:{prefs.visibility},set:{value in host.configureCat{$0.visibility=value}})){
-                ForEach(CatVisibility.allCases,id:\.self){item in Text(item.rawValue).tag(item)}
+            Picker(L("出现时机"),selection:Binding(get:{prefs.visibility},set:{value in host.configureCat{$0.visibility=value}})){
+                ForEach(CatVisibility.allCases,id:\.self){item in Text(L(item.rawValue)).tag(item)}
             }.pickerStyle(.segmented).frame(maxWidth:415)
             if prefs.visibility != .hidden {
-                Button("换只猫"){host.openCatPicker()}
-                Text(prefs.coat.name+"是"+prefs.coat.rawValue+"。"+prefs.coat.manner).font(.system(size:14)).fixedSize(horizontal:false,vertical:true)
+                Button(L("换只猫")){host.openCatPicker()}
+                Text(L(prefs.coat.name+"是"+prefs.coat.rawValue+"。"+prefs.coat.manner)).font(.system(size:14)).fixedSize(horizontal:false,vertical:true)
                 HStack {
-                    Picker("大小",selection:Binding(get:{prefs.scale},set:{value in host.configureCat{$0.scale=value}})){
-                        Text("小").tag(0.8);Text("中").tag(1.0);Text("大").tag(1.25)
+                    Picker(L("大小"),selection:Binding(get:{prefs.scale},set:{value in host.configureCat{$0.scale=value}})){
+                        Text(L("小")).tag(0.8);Text(L("中")).tag(1.0);Text(L("大")).tag(1.25)
                     }.pickerStyle(.segmented).frame(width:205)
                     Spacer()
-                    Toggle("常显互动按钮",isOn:Binding(get:{prefs.showTools},set:{value in host.configureCat{$0.showTools=value}}))
+                    Toggle(L("常显互动按钮"),isOn:Binding(get:{prefs.showTools},set:{value in host.configureCat{$0.showTools=value}}))
                 }
                 CatAudioSettings(host:host)
-                Text("点鼻子听猫叫，摸头听呼噜，拖动身体换位置。右键打开换猫面板，点头像即可切换。")
+                Text(L("点鼻子听猫叫，摸头听呼噜，拖动身体换位置。右键打开换猫面板，点头像即可切换。"))
                     .font(.system(size:14)).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             }
         }.lifeCard(compact:true)

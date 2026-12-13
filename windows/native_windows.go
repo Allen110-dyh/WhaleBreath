@@ -90,7 +90,7 @@ func textMessage(h uintptr, m uint32, text string) uintptr {
 	return r
 }
 func alert(s string) {
-	a, b := w(s), w("鲸鲸有条")
+	a, b := w(uiText(s)), w(uiText("鲸鲸有条"))
 	call("MessageBoxW", mainWindow, ptr(a), ptr(b), 0x40)
 	runtime.KeepAlive(a)
 	runtime.KeepAlive(b)
@@ -103,6 +103,9 @@ func show(h uintptr, yes bool) {
 	call("ShowWindow", h, u(v))
 }
 func create(parent uintptr, cls, label string, style, ex uintptr, x, y, width, height, id int) uintptr {
+	if cls == "BUTTON" {
+		label = uiText(label)
+	}
 	c, s := w(cls), w(label)
 	h := call("CreateWindowExW", ex, ptr(c), ptr(s), style, px(x), px(y), px(width), px(height), parent, u(id), instance, 0)
 	runtime.KeepAlive(c)
@@ -124,7 +127,7 @@ func makeFont(height, weight int) uintptr {
 func tray(action int) bool {
 	n := notice{Window: mainWindow, ID: 1, Flags: 7, Callback: trayEvent, Icon: icon}
 	n.Size = uint32(unsafe.Sizeof(n))
-	tip, _ := syscall.UTF16FromString("鲸鲸有条 · 单击打开，右键菜单")
+	tip, _ := syscall.UTF16FromString(uiText("鲸鲸有条 · 单击打开，右键菜单"))
 	copy(n.Tip[:], tip)
 	r, _, _ := shell.NewProc("Shell_NotifyIconW").Call(u(action), ptr(&n))
 	return r != 0
@@ -139,8 +142,8 @@ func restore() {
 func trayMenu() {
 	menu := call("CreatePopupMenu")
 	defer call("DestroyMenu", menu)
-	for i, s := range []string{"打开小鲸", "现在休息", "记录喝水", "退出小鲸", "一键录音 / 结束", "取消录音", "暂停或继续播报", "停止播报", "安静到明早"} {
-		v := w(s)
+	for i, s := range []string{"打开小鲸", "现在休息", "记录喝水", "退出小鲸", "一键录音 / 结束", "取消录音", "暂停或继续播报", "停止播报", "临时静音"} {
+		v := w(uiText(s))
 		call("AppendMenuW", menu, 0, u(900+i), ptr(v))
 		runtime.KeepAlive(v)
 	}

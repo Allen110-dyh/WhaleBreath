@@ -37,7 +37,14 @@ func stopBarge() {
 }
 func startBarge(generation int, spoken string) {
 	stopBarge()
-	cmd := ps(bargeScript)
+	script := bargeScript
+	if prefs.Language == "en" {
+		script = strings.ReplaceAll(script, "zh-CN", "en-US")
+		for a, b := range map[string]string{"暂停播报": "pause speech", "继续播报": "resume speech", "停止播报": "stop speech", "下一条": "next item", "上一条": "previous item"} {
+			script = strings.ReplaceAll(script, a, b)
+		}
+	}
+	cmd := ps(script)
 	output, e := cmd.StdoutPipe()
 	if e != nil {
 		return
@@ -58,7 +65,7 @@ func startBarge(generation int, spoken string) {
 				if generation != speechIndex || bargeProcess != cmd || !playing() {
 					return
 				}
-				target := map[string]string{"暂停播报": "暂停", "继续播报": "继续", "停止播报": "停止", "下一条": "下一条", "上一条": "上一条"}[command]
+				target := map[string]string{"暂停播报": "暂停", "继续播报": "继续", "停止播报": "停止", "下一条": "下一条", "上一条": "上一条", "pause speech": "暂停", "resume speech": "继续", "stop speech": "停止", "next item": "下一条", "previous item": "上一条"}[strings.ToLower(command)]
 				if target != "" {
 					voiceControl(target)
 				}

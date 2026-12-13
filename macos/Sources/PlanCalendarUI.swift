@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct PlanSpace: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     private struct CalendarQuery: Equatable {
         let days:[Date]
         let revision:Int
@@ -55,8 +56,8 @@ struct PlanSpace: View {
         VStack(alignment:.leading,spacing:WorkspaceLayout.gap){
             controlBar
             HStack(spacing:8) {
-                TextField("一句话安排，或先记进未排期清单",text:$input).textFieldStyle(.roundedBorder).onSubmit(add)
-                Button("添加",action:add).buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
+                TextField(L("一句话安排，或先记进未排期清单"),text:$input).textFieldStyle(.roundedBorder).onSubmit(add)
+                Button(L("添加"),action:add).buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
                     .disabled(input.trimmingCharacters(in:.whitespaces).isEmpty)
             }
             if let preview=inlinePreview {
@@ -117,34 +118,34 @@ struct PlanSpace: View {
         VStack(alignment:.leading,spacing:10) {
             HStack {
                 LifeSegments(values:PlanCalendarMode.allCases,selection:$mode,name:{ $0.title })
-                    .frame(maxWidth:340).accessibilityElement(children:.contain).accessibilityLabel("计划视图")
+                    .frame(maxWidth:340).accessibilityElement(children:.contain).accessibilityLabel(L("计划视图"))
                 Spacer()
                 if mode != .list && mode != .projects && !unplaced.isEmpty {
-                    Button{showPool.toggle()}label:{Label("未排期 \(unplaced.count)",systemImage:showPool ? "sidebar.right":"sidebar.trailing")}
+                    Button{showPool.toggle()}label:{Label(L("未排期 \(unplaced.count)"),systemImage:showPool ? "sidebar.right":"sidebar.trailing")}
                         .fixedSize()
                 }
                 if mode == .projects {
                     Button{project=LifeProject(title:"",domain:.research,colorHex:LifeDomain.research.colorHex,startDate:nil,endDate:nil)}
-                        label:{Label("新建课题",systemImage:"plus")}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
+                        label:{Label(L("新建课题"),systemImage:"plus")}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
                 }else{
-                    Button{host.modal = .task(nil)}label:{Label("新建",systemImage:"plus")}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
+                    Button{host.modal = .task(nil)}label:{Label(L("新建"),systemImage:"plus")}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
                 }
             }
             if mode == .projects {
                 HStack {
                     let count=plan.state.projects.filter{!$0.isArchived}.count
-                    Text("进行中 \(count) 项").font(.headline)
+                    Text(L("进行中 \(count) 项")).font(.headline)
                     Spacer()
                     if let undo=plan.latestUndo {
-                        Button("撤销"+undo.caption){host.undoPlan()}.buttonStyle(.link)
+                        Button(L("撤销"+undo.caption)){host.undoPlan()}.buttonStyle(.link)
                     }
                 }
             } else if mode != .list {
             HStack {
-                Button{move(-1)}label:{Image(systemName:"chevron.left")}.accessibilityLabel("上一个时间段")
+                Button{move(-1)}label:{Image(systemName:"chevron.left")}.accessibilityLabel(L("上一个时间段"))
                 Text(rangeLabel).font(.headline).accessibilityAddTraits(.isHeader)
-                Button{move(1)}label:{Image(systemName:"chevron.right")}.accessibilityLabel("下一个时间段")
-                Button("今天"){anchor=Date();locateTime+=1}
+                Button{move(1)}label:{Image(systemName:"chevron.right")}.accessibilityLabel(L("下一个时间段"))
+                Button(L("今天")){anchor=Date();locateTime+=1}
                 Spacer()
                 if mode == .three && layer != .plans {
                     Button {
@@ -152,14 +153,14 @@ struct PlanSpace: View {
                         locateTime+=1
                     }label:{
                         Image(systemName:"clock.arrow.circlepath").frame(width:23,height:22)
-                    }.help("回看最近三天").accessibilityLabel("回看最近三天")
+                    }.help(L("回看最近三天")).accessibilityLabel(L("回看最近三天"))
                 }
                 if mode == .three || mode == .week {
                     if showFullDay {
-                        Button("重新折叠"){showFullDay=false}.fixedSize()
+                        Button(L("重新折叠")){showFullDay=false}.fixedSize()
                     }
                     Button {editingFold=true} label:{
-                        Label("折叠时段",systemImage:"moon.zzz").fixedSize()
+                        Label(L("折叠时段"),systemImage:"moon.zzz").fixedSize()
                     }.accessibilityIdentifier("plan.fold.edit")
                         .popover(isPresented:$editingFold) {
                             CalendarFoldEditor(settings:Binding(
@@ -168,10 +169,10 @@ struct PlanSpace: View {
                             )).whaleAppearance(host)
                         }
                 }
-                if host.planStore.latestUndo != nil {Button("撤销"){host.undoPlan()}}
+                if host.planStore.latestUndo != nil {Button(L("撤销")){host.undoPlan()}}
             }.buttonStyle(.borderless)
             } else if host.planStore.latestUndo != nil {
-                Button("撤销上次修改"){host.undoPlan()}.buttonStyle(.link)
+                Button(L("撤销上次修改")){host.undoPlan()}.buttonStyle(.link)
             }
         }
     }
@@ -193,7 +194,7 @@ struct PlanSpace: View {
                             DayCaption(day:day,anchor:anchor,calendar:host.engine.cal)
                                 .contentShape(Rectangle())
                         }.buttonStyle(.plain).allowsHitTesting(layer != .plans)
-                        .help(layer == .plans ? "日期":"查看当天的活动和计划时段")
+                        .help(L(layer == .plans ? "日期":"查看当天的活动和计划时段"))
                     }
                 }.frame(height:34)
                 if layer != .usage {
@@ -305,7 +306,7 @@ struct PlanSpace: View {
                                     .buttonStyle(.plain).foregroundStyle(entry.item.domain.ink(scheme))
                                     .help(entry.item.title)
                             }
-                            if rows.count>3 {Text("另有 \(rows.count-3) 项").font(.caption2).foregroundStyle(.secondary)}
+                            if rows.count>3 {Text(L("另有 \(rows.count-3) 项")).font(.caption2).foregroundStyle(.secondary)}
                         }.padding(5).frame(minWidth:0,maxWidth:.infinity,minHeight:94,maxHeight:.infinity,alignment:.topLeading)
                         .background(.thinMaterial,in:RoundedRectangle(cornerRadius:6))
                         .overlay {
@@ -333,7 +334,7 @@ struct PlanSpace: View {
                 }.lifeCard(fillRow:true)
             }
             if plan.state.projects.isEmpty {
-                Text("点「新建课题」，或告诉小鲸“我的研究课题是……”。还没定时间也能保存。").foregroundStyle(.secondary).lifeCard(fillRow:true)
+                Text(L("点「新建课题」，或告诉小鲸“我的研究课题是……”。还没定时间也能保存。")).foregroundStyle(.secondary).lifeCard(fillRow:true)
             }
             ForEach(plan.state.projects.filter{researchTab != 0 || $0.id != selected?.id}){row in
                 VStack(alignment:.leading,spacing:8) {
@@ -341,14 +342,14 @@ struct PlanSpace: View {
                         Label(row.title,systemImage:row.domain.icon).font(.system(size:16,weight:.semibold))
                             .foregroundStyle(scheme == .dark ? row.domain.ink(scheme):Color(hex:row.colorHex))
                         if row.isArchived {
-                            Text("已归档").font(.callout).foregroundStyle(.secondary)
+                            Text(L("已归档")).font(.callout).foregroundStyle(.secondary)
                         } else if row.priority==1 {
-                            Text("第一优先级").font(.system(size:13,weight:.medium))
+                            Text(L("第一优先级")).font(.system(size:13,weight:.medium))
                                 .padding(.horizontal,9).padding(.vertical,4)
                                 .background(.orange.opacity(0.16),in:Capsule())
                         }
                         Spacer()
-                        Button("编辑课题"){project=row}
+                        Button(L("编辑课题")){project=row}
                     }
                     projectDetails(row,primary:false)
                 }.lifeCard(fillRow:true)
@@ -357,14 +358,14 @@ struct PlanSpace: View {
     }
 
     @ViewBuilder private func projectDetails(_ row:LifeProject,primary:Bool)->some View {
-        if primary && row.priority==1 {Label("第一优先级",systemImage:"star.fill").font(.callout)}
+        if primary && row.priority==1 {Label(L("第一优先级"),systemImage:"star.fill").font(.callout)}
         HStack(spacing:11) {
             if let stage=row.stage,!host.plans.contains(where:{$0.projectID==row.id && $0.title==stage}) {
                 Label(stage+(row.revisionRound.map{"  R\($0)"} ?? ""),systemImage:"flag")
             }
             if let start=row.startDate,let end=row.endDate {
                 Label(LocalClock.day(start,host.engine.cal)+" 至 "+LocalClock.day(end,host.engine.cal),systemImage:"calendar")
-            } else if row.goal?.isEmpty != false {Label("未排期",systemImage:"calendar")}
+            } else if row.goal?.isEmpty != false {Label(L("未排期"),systemImage:"calendar")}
         }.font(.system(size:14)).foregroundStyle(.secondary)
         if !primary {
             ResearchGoalTimeline(rows:ResearchGoalLine.lines(row.goal))
@@ -383,7 +384,7 @@ struct PlanSpace: View {
                 .buttonStyle(.plain)
         }
         ForEach(host.plans.filter{$0.projectID==row.id}){item in TaskLine(host:host,row:item)}
-        Button("添加课题事项"){
+        Button(L("添加课题事项")){
             host.modal = .task(PlannedItem(title:"",domain:row.domain,projectID:row.id))
         }.buttonStyle(.link)
     }
@@ -394,7 +395,7 @@ struct PlanSpace: View {
                 Text(String(rows.count)).monospacedDigit().foregroundStyle(.secondary)
             }
             Divider()
-            if rows.isEmpty {Text("还没有未排期事项。").font(.caption).foregroundStyle(.secondary)}
+            if rows.isEmpty {Text(L("还没有未排期事项。")).font(.caption).foregroundStyle(.secondary)}
             ForEach(rows) { item in
                 HStack(spacing: 4) {
                     Button {host.modal = .task(item)} label:{
@@ -406,15 +407,15 @@ struct PlanSpace: View {
                         .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     Button{Task{await host.placeInOpening(item.id)}}label:{Image(systemName:"calendar.badge.clock")}
-                        .buttonStyle(.plain).help("排进最近的空档").accessibilityLabel("将"+item.title+"排进空档")
+                        .buttonStyle(.plain).help(L("排进最近的空档")).accessibilityLabel(L("将"+item.title+"排进空档"))
                     PlanDragHandle(id: item.id)
                 }
                 .padding(6).background(.thinMaterial,in:RoundedRectangle(cornerRadius:6))
-                .contextMenu{Button("拆成下一步"){host.breakDown(item)}}
+                .contextMenu{Button(L("拆成下一步")){host.breakDown(item)}}
             }
             if !rows.isEmpty && (mode == .three || mode == .week) {
                 Spacer(minLength:0)
-                Label("拖到想安排的时间",systemImage:"hand.draw").font(.caption).foregroundStyle(.secondary)
+                Label(L("拖到想安排的时间"),systemImage:"hand.draw").font(.caption).foregroundStyle(.secondary)
             }
         }.lifeCard(fillRow:true)
     }
@@ -444,6 +445,7 @@ struct PlanSpace: View {
 }
 
 private struct DayCaption: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let day:Date
     let anchor:Date
     let calendar:Calendar
@@ -458,6 +460,7 @@ private struct DayCaption: View {
 }
 
 private struct ProjectStripe: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let spans:[ProjectSpan]
     let count:Int
     let action:(LifeProject)->Void
@@ -483,6 +486,7 @@ private struct ProjectStripe: View {
 }
 
 private struct PlanDayColumn: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @ObservedObject var host:LifeHost
     let layout:PlanningCalendar
     let dayData:TimelineDay
@@ -571,6 +575,7 @@ private struct PlanDayColumn: View {
 }
 
 private struct TimelineBlock: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @ObservedObject var host:LifeHost
     let entry:CalendarPlacement
     let height:Double
@@ -607,7 +612,7 @@ private struct TimelineBlock: View {
                             if axis.crossesFold(endY,endY+drag.translation.height) {expand();return}
                             host.resizePlan(entry.item.id,byMinutes:drag.translation.height*60/axis.pointsPerHour)
                         })
-                    .accessibilityLabel("拖动调整结束时间")
+                    .accessibilityLabel(L("拖动调整结束时间"))
             }
         }
         .padding(.horizontal,4).padding(.top,2)
@@ -622,6 +627,7 @@ private struct TimelineBlock: View {
 }
 
 private struct PlanDragHandle: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let id:UUID
     var width:Double = 15
 
@@ -631,12 +637,13 @@ private struct PlanDragHandle: View {
             .frame(width:width,height:15)
             .contentShape(Rectangle())
             .onDrag { NSItemProvider(object: id.uuidString as NSString) }
-            .help("拖动安排时间")
-            .accessibilityLabel("拖动安排时间")
+            .help(L("拖动安排时间"))
+            .accessibilityLabel(L("拖动安排时间"))
     }
 }
 
 private struct WeekBalance: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var host:LifeHost
     let layout:PlanningCalendar
@@ -647,9 +654,9 @@ private struct WeekBalance: View {
         let total=values.values.reduce(0,+)
         VStack(alignment:.leading,spacing:7){
             HStack {
-                Text("已安排时长").font(.headline)
+                Text(L("已安排时长")).font(.headline)
                 Spacer()
-                Button("检查本周排期"){host.rebalanceWeek(days)}.disabled(total==0)
+                Button(L("检查本周排期")){host.rebalanceWeek(days)}.disabled(total==0)
             }
             GeometryReader{geo in
                 HStack(spacing:0){
@@ -658,7 +665,7 @@ private struct WeekBalance: View {
                             .frame(width:geo.size.width*(total>0 ? (values[domain] ?? 0)/total : 0))
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).background(.secondary.opacity(0.1)).clipShape(Capsule())
-            }.frame(height:8).accessibilityLabel("各类别已安排的时间")
+            }.frame(height:8).accessibilityLabel(L("各类别已安排的时间"))
             HStack(spacing:9) {
                 ForEach(LifeDomain.allCases){domain in
                     Label(domain.title+" "+String(Int(values[domain] ?? 0))+" 分",systemImage:"circle.fill")
@@ -670,6 +677,7 @@ private struct WeekBalance: View {
 }
 
 private struct ProjectEditor: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @ObservedObject var host:LifeHost
     let initial:LifeProject
     @Environment(\.dismiss) private var dismiss
@@ -689,30 +697,30 @@ private struct ProjectEditor: View {
     @ViewState private var archive=false
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
-            Text("课题轨道").font(.title2.bold())
+            Text(L("课题轨道")).font(.title2.bold())
             Form{
-                TextField("课题标题",text:$title)
-                Picker("分域",selection:$domain){ForEach(LifeDomain.allCases){Text($0.title).tag($0)}}
-                Toggle("第一优先级",isOn:$priority)
+                TextField(L("课题标题"),text:$title)
+                Picker(L("分域"),selection:$domain){ForEach(LifeDomain.allCases){Text($0.title).tag($0)}}
+                Toggle(L("第一优先级"),isOn:$priority)
                 ResearchGoalEditor(draft:$goals)
-                TextField("进展或备注",text:$notes,axis:.vertical).lineLimit(1...3)
-                Toggle("安排起止日期",isOn:$scheduled)
+                TextField(L("进展或备注"),text:$notes,axis:.vertical).lineLimit(1...3)
+                Toggle(L("安排起止日期"),isOn:$scheduled)
                 if scheduled {
-                    DatePicker("开始日期",selection:$dates.start,displayedComponents:.date)
-                    DatePicker("结束日期",selection:$dates.end,displayedComponents:.date)
+                    DatePicker(L("开始日期"),selection:$dates.start,displayedComponents:.date)
+                    DatePicker(L("结束日期"),selection:$dates.end,displayedComponents:.date)
                 }
-                Picker("阶段",selection:$stage){
-                    Text("未选择").tag("")
+                Picker(L("阶段"),selection:$stage){
+                    Text(L("未选择")).tag("")
                     ForEach(["调研","仿真","初稿","修改论文","导师修改","在审","返修","录用"],id:\.self){Text($0).tag($0)}
                     if !stage.isEmpty && !["调研","仿真","初稿","修改论文","导师修改","在审","返修","录用"].contains(stage){Text(stage).tag(stage)}
                 }
-                if stage=="返修" {Stepper("返修 R\(round)",value:$round,in:1...12)}
-                TextField("修改清单，每行一项",text:$steps,axis:.vertical).lineLimit(3...5)
-                Toggle("归档课题",isOn:$archive)
+                if stage=="返修" {Stepper(L("返修 R\(round)"),value:$round,in:1...12)}
+                TextField(L("修改清单，每行一项"),text:$steps,axis:.vertical).lineLimit(3...5)
+                Toggle(L("归档课题"),isOn:$archive)
             }.formStyle(.grouped)
             HStack{
-                Spacer();Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
-                Button("保存",action:save).buttonStyle(WhaleCapsuleButtonStyle(prominent:true)).keyboardShortcut(.defaultAction)
+                Spacer();Button(L("取消")){dismiss()}.keyboardShortcut(.cancelAction)
+                Button(L("保存"),action:save).buttonStyle(WhaleCapsuleButtonStyle(prominent:true)).keyboardShortcut(.defaultAction)
                     .disabled(saving || title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
         }.padding(18).frame(width:550,height:530).onAppear{

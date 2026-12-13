@@ -52,7 +52,7 @@ enum LocalRecognition {
             let part=try await decode(ranges.count==1 ? samples:samples.subdata(in:range),rate:rate)
             if !part.isEmpty {parts.append(part)}
         }
-        return parts.joined(separator:"，")
+        return parts.joined(separator:AppStrings.code=="en" ? " ":"，")
     }
 
     /// SenseVoice accepts at most 62 seconds per invocation. Split a long turn
@@ -89,7 +89,7 @@ enum LocalRecognition {
             }
             let cmd=Process(), input=Pipe(), output=Pipe()
             cmd.executableURL=runtime.appendingPathComponent("python/bin/python")
-            cmd.arguments=["-I","-B",script.path,runtime.appendingPathComponent("model/verification").path,String(rate)]
+            cmd.arguments=["-I","-B",script.path,runtime.appendingPathComponent("model/verification").path,String(rate),AppStrings.code=="en" ? "en":"zh"]
             cmd.standardInput=input
             cmd.standardOutput=output
             cmd.standardError=FileHandle.nullDevice

@@ -71,7 +71,7 @@ func openRestViews(testing bool) {
 		c = tones["深海"]
 	}
 	bg := assetOrigin + "/sceneDark" + fmt.Sprint(prefs.Theme) + ".png"
-	instruction, _ := json.Marshal(restText)
+	instruction, _ := json.Marshal(uiText(restText))
 	html := fmt.Sprintf(`<!doctype html><meta charset=utf-8><style>
  *{box-sizing:border-box}body{margin:0;height:100vh;display:grid;place-items:center;font:17px/1.65 "Segoe UI Variable","Microsoft YaHei UI",sans-serif;color:#f2f7fb;background:%s}
  body:before{content:"";position:fixed;inset:0;background:url("%s") center/cover;opacity:.16}
@@ -115,7 +115,7 @@ func openRestViews(testing bool) {
 			return
 		}
 		configureRaster(v, h)
-		v.NavigateToString(html)
+		v.NavigateToString(uiMarkup(html))
 		v.Resize()
 	}
 	tickRestViews(time.Now())

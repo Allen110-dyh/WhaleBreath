@@ -7,9 +7,14 @@ enum ButlerField:String,CaseIterable,Sendable {
     case theme, appearance, catDisplay, catSounds, careVoice, careTiming
     case focusMinutes, focusBreak, workMinutes, restMinutes, waterGoal, exerciseGoal
     case wake, workStart, sleep, motion, spokenReminders, autoPlan
+    case quietStart,quietEnd,quietEnabled,language
 
     var title:String {
         switch self {
+        case .quietStart:return "静音开始"
+        case .quietEnd:return "静音结束"
+        case .quietEnabled:return "定时静音"
+        case .language:return "界面语言"
         case .speechVolume:return "播报音量"
         case .cueVolume:return "提示音量"
         case .catVolume:return "小猫音量"
@@ -83,8 +88,11 @@ struct ButlerProfile:Equatable {
     var cue:Int,work:Int,rest:Int
     var spoken:Bool,motion:Bool,autoPlan:Bool?
     var fixed:Set<String>
+    var quietStart:String?,quietEnd:String?,language:String?
+    var quietEnabled:Bool?
 
     init(_ life:LifeSettings,_ prefs:Settings) {
+        quietStart=prefs.quietStart;quietEnd=prefs.quietEnd;quietEnabled=prefs.quietEnabled;language=prefs.language
         speech=life.speech;themeName=life.themeName;appearance=life.appearance;cat=life.desktopCat
         careVoice=life.careVoice;careTiming=life.careTiming
         focus=life.focusMinutes;focusBreak=life.focusRestMinutes;water=life.hydrateGoal
@@ -115,6 +123,10 @@ struct ButlerProfile:Equatable {
     func display(_ field:ButlerField)->String {
         if let number=numeric(field) {return String(format:"%g",number)+field.unit}
         switch field {
+        case .quietStart:return quietStart ?? "00:00"
+        case .quietEnd:return quietEnd ?? "09:00"
+        case .quietEnabled:return quietEnabled != false ? "开":"关"
+        case .language:return language=="en" ? "English":"中文"
         case .theme:return theme.name
         case .appearance:return ["system":"跟随系统","light":"浅色","dark":"深色"][appearance] ?? appearance
         case .voice:return voiceSettings.name(for:voiceSettings.conversationVoice)
@@ -139,7 +151,8 @@ struct ButlerProfile:Equatable {
         case .appearance:return [("system","跟随系统"),("dark","深色"),("light","浅色")]
         case .catDisplay:return [("desktop","桌面常驻"),("breaks","仅休息时"),("hidden","隐藏")]
         case .careTiming:return [("smart","智能合并"),("restOrIdle","休息或空闲时"),("rest","仅休息时"),("off","关闭")]
-        case .wake,.workStart,.sleep:return []
+        case .language:return [("zh","中文"),("en","English")]
+        case .wake,.workStart,.sleep,.quietStart,.quietEnd:return []
         default:return field.bounds==nil ? [("true","开"),("false","关")]:[]
         }
     }
@@ -147,7 +160,7 @@ struct ButlerProfile:Equatable {
         ButlerField.allCases.map { k in
             let limits:String
             if let r=k.bounds {limits=String(format:"%g...%g",r.lowerBound,r.upperBound)+k.unit}
-            else if [.wake,.workStart,.sleep].contains(k) {limits="HH:mm"}
+            else if [.wake,.workStart,.sleep,.quietStart,.quietEnd].contains(k) {limits="HH:mm"}
             else {limits=choices(k).map{$0.0+"="+$0.1}.joined(separator:",")}
             return k.rawValue+"("+k.title+") "+limits+" 当前"+display(k)
         }.joined(separator:"\n")
@@ -178,9 +191,11 @@ struct ButlerProfile:Equatable {
             }
             return
         }
-        if [.wake,.workStart,.sleep].contains(key) {
+        if [.wake,.workStart,.sleep,.quietStart,.quietEnd].contains(key) {
             guard change.mode=="set",word.agendaHas(#"^(?:[01]\d|2[0-3]):[0-5]\d$"#) else{throw DeskError("请使用 24 小时时间。")}
-            if key == .wake {wake=word}
+            if key == .quietStart {quietStart=word}
+            else if key == .quietEnd {quietEnd=word}
+            else if key == .wake {wake=word}
             else if key == .workStart {workStart=word;fixed.insert("workStart")}
             else {sleep=word}
             return
@@ -188,7 +203,7 @@ struct ButlerProfile:Equatable {
         let options=choices(key)
         guard !options.isEmpty else{throw DeskError("没有可用选项。")}
         if change.mode=="next" {
-            guard [.voice,.theme,.briefingVoice].contains(key) else{throw DeskError("这一项不能轮换。")}
+            guard [.voice,.theme,.briefingVoice,.language].contains(key) else{throw DeskError("这一项不能轮换。")}
             let index=options.firstIndex(where:{$0.1==display(key)}) ?? 0
             word=options[(index+1)%options.count].0
         } else if change.mode != "set" {throw DeskError(key.title+"需要一个具体选项。")}
@@ -199,6 +214,8 @@ struct ButlerProfile:Equatable {
             guard let next=WhaleTheme(rawValue:value) else{throw DeskError("请选择已有主题。")}
             themeName=value
             if let coat=next.coat {var pet=self.pet;pet.coat=coat;cat=pet}
+        case .quietEnabled:quietEnabled=value=="true"
+        case .language:language=value
         case .appearance:appearance=value
         case .voice,.briefingVoice:
             var speech=voiceSettings
@@ -226,6 +243,7 @@ struct ButlerProfile:Equatable {
             var smart=life.smartPreferences ?? SmartPreferences();smart.exerciseGoal=exercise;life.smartPreferences=smart
         }
         life.suggestDayPlan=autoPlan
+        prefs.quietStart=quietStart;prefs.quietEnd=quietEnd;prefs.quietEnabled=quietEnabled;prefs.language=language
         prefs.volume=cue;prefs.workMinutes=work;prefs.restMinutes=rest;prefs.motion=motion
         prefs.spokenReminders=spoken;prefs.fixedDefaults=fixed
         prefs.wake=wake;prefs.workStart=workStart;prefs.sleep=sleep

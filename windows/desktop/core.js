@@ -16,7 +16,7 @@ const cats=['糯米','松针','墨玉','跳豆','栗子','鲸娘']
 const colors=['#23639f','#307854','#827568','#7752ab','#aa690f','#7a8690']
 const names={water:'喝水',eye:'远眺',move:'起身活动',stretch:'颈肩拉伸',face:'护肤',smile:'微笑',posture:'坐姿调整',breath:'呼吸练习',rest:'确认休息',sport:'运动',read:'阅读',progress:'科研成果',joy:'放松',news:'阅读资讯'}
 const themes=['墨笺','青松','星河','莓果','暮橙','晴海']
-const defaults={theme:5,dark:'跟随系统',motion:true,pet:'常驻',petSize:100,petSound:true,catVolume:30,work:50,rest:2,away:6,grace:10,autoReset:true,autoReturn:true,focus:25,pause:5,noise:'安静',wake:'08:30',start:'09:30',sleep:'23:45',water:8,move:3,exercise:30,careKinds:2,goals:[3,3,3,3,3],care:'智能合并',intervals:{water:90,eye:20,move:60,stretch:65,face:720,smile:150,posture:45,breath:150},breakMode:'主题动画',chime:true,careSpeak:false,speak:true,reply:false,automaticVoice:true,pauseSeconds:3.5,voice:'Serena · 轻柔女声',briefVoice:'跟随对话',engine:'自动选择自然语音',volume:55,speed:1,city:'',am:'09:30',pm:'00:00',noon:'12:30',morning:true,evening:true,midday:false,news:false,topics:['AI','科技','财经'],readLimit:3,watch:false,activity:false,retain:90,exclude:[],rules:{},mode:'自动',attention:true,sensitivity:5,learn:'自适应',autoPlan:false,execution:'自动执行',share:false,provider:'OpenAI',model:'',endpoint:'',region:'eastasia',recordKey:'Ctrl+Shift+R',paletteKey:'Ctrl+Shift+K',fold:true,folds:[['00:00','08:00']],overlay:'叠加显示',quietTo:0,customHabits:[],briefOrder:['日程','待办','天气','倒数日','资讯'],sources:[]}
+const defaults={theme:5,dark:'跟随系统',motion:true,pet:'常驻',petSize:100,petSound:true,catVolume:30,work:50,rest:2,away:6,grace:10,autoReset:true,autoReturn:true,focus:25,pause:5,noise:'安静',wake:'08:30',start:'09:30',sleep:'23:45',water:8,move:3,exercise:30,careKinds:2,goals:[3,3,3,3,3],care:'智能合并',intervals:{water:90,eye:20,move:60,stretch:65,face:720,smile:150,posture:45,breath:150},breakMode:'主题动画',chime:true,careSpeak:false,speak:true,reply:false,automaticVoice:true,pauseSeconds:3.5,voice:'Serena · 轻柔女声',briefVoice:'跟随对话',engine:'自动选择自然语音',volume:55,speed:1,city:'',am:'09:30',pm:'00:00',noon:'12:30',morning:true,evening:true,midday:false,news:false,topics:['AI','科技','财经'],readLimit:3,watch:false,activity:false,retain:90,exclude:[],rules:{},mode:'自动',attention:true,sensitivity:5,learn:'自适应',autoPlan:false,execution:'自动执行',share:false,provider:'OpenAI',model:'',endpoint:'',region:'eastasia',recordKey:'Ctrl+Shift+R',paletteKey:'Ctrl+Shift+K',fold:true,folds:[['00:00','08:00']],overlay:'叠加显示',quietTo:0,quietEnabled:true,quietStart:'00:00',quietEnd:'09:00',language:'zh',customHabits:[],briefOrder:['日程','待办','天气','倒数日','资讯'],sources:[]}
 function model(old={},today=day(new Date())){
  const db={version:3,prefs:structuredClone(defaults),tasks:[],projects:[],dates:[],logs:[],notes:[],library:[],chats:[],usage:[],news:[],reminded:{},patterns:{},routines:[],memory:[],nudges:[],briefHistory:[],interests:[],plans:[],newsRead:[],autoHistory:[],habitMemory:{events:[]},learnedProfile:null,durationSamples:{},taskMinutes:{}}
  if(old.version===3){
@@ -162,6 +162,16 @@ function summary(db,evening,now=new Date()){
  if(p.news&&!evening)parts['资讯']=db.news.filter(x=>!db.newsRead.includes(x.url)).slice(0,p.readLimit).map(x=>x.title+'。').join('')
  return (evening?['回顾','日程','待办','天气','下一步']:p.briefOrder).map(k=>parts[k]).filter(Boolean)
 }
-return {defaults,model,uid,pad,hh,minute,day,date,days,shift,monday,domains,names,cats,themes,colors,classify,occurs,completed,on,ranges,axis,goalRows,goalLines,countdown,schedule,progress,spans,summary}
+function quiet(p,at=new Date()){
+ if(p.quietEnabled===false)return false;
+ const a=minute(p.quietStart||'00:00'),b=minute(p.quietEnd||'09:00'),m=at.getHours()*60+at.getMinutes();
+ return a===b|| (a<b ? m>=a&&m<b:m>=a||m<b);
+}
+function muteUntil(p,at=new Date()){
+ const m=minute(p.quietEnd||'09:00'),end=new Date(at);end.setHours(Math.floor(m/60),m%60,0,0);
+ if(end<=at)end.setDate(end.getDate()+1);
+ return +end;
+}
+return {quiet,muteUntil,defaults,model,uid,pad,hh,minute,day,date,days,shift,monday,domains,names,cats,themes,colors,classify,occurs,completed,on,ranges,axis,goalRows,goalLines,countdown,schedule,progress,spans,summary}
 })()
 if(typeof module!=='undefined')module.exports=Whale

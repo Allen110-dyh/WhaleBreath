@@ -27,6 +27,8 @@ type Args struct {
 	Parts                                                               []string
 }
 type Settings struct {
+	QuietEnabled                                                                                                *bool
+	QuietStart, QuietEnd, Language                                                                              string
 	Intervals                                                                                                   map[string]int
 	KeepVideo                                                                                                   bool
 	NudgeLimit                                                                                                  int
@@ -66,6 +68,9 @@ func validateWorkspace(doc []byte) (Settings, error) {
 		return Settings{}, errors.New("存档格式无效或超过 20 MB，保留上次保存")
 	}
 	p := v.Prefs
+	if (p.QuietStart != "" && quietMinute(p.QuietStart, -1) < 0) || (p.QuietEnd != "" && quietMinute(p.QuietEnd, -1) < 0) || (p.Language != "" && p.Language != "zh" && p.Language != "en") {
+		return Settings{}, errors.New("请检查静音时间和界面语言")
+	}
 	if p.Work < 5 || p.Work > 180 || p.Rest < 1 || p.Rest > 20 || p.Grace < 1 || p.Grace > 10 || p.Theme < 0 || p.Theme > 5 || p.Volume < 0 || p.Volume > 100 || p.Speed < 0.5 || p.Speed > 2 {
 		return Settings{}, errors.New("请检查工作、休息和音量的取值")
 	}

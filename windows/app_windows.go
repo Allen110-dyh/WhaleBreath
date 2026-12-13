@@ -345,6 +345,9 @@ func route(m Message) {
 	reply(m.ID, result, err)
 }
 func applyPrefs(p Settings) {
+	if prefs.Language != p.Language {
+		stopSpeech()
+	}
 	if prefs.Theme != p.Theme {
 		stopYarn()
 		hidePet()
@@ -356,6 +359,17 @@ func applyPrefs(p Settings) {
 		cycleLimit = 0
 	}
 	prefs = p
+	if mainWindow != 0 {
+		set(mainWindow, uiText("鲸鲸有条"))
+		set(startBtn, uiText("休息"))
+		set(snoozeBtn, uiText("稍后 5 分"))
+		set(skipBtn, uiText("紧急跳过"))
+		set(doneBtn, uiText("完成"))
+		set(postponeBtn, uiText("推迟 10 分钟"))
+	}
+	if mainWindow != 0 && !testMode {
+		armNightSilence()
+	}
 	if mainWindow != 0 {
 		long := -20
 		style := call("GetWindowLongPtrW", mainWindow, u(long))
@@ -391,7 +405,7 @@ func applyPrefs(p Settings) {
 	cue("stop")
 }
 func silent() bool {
-	return testMode || locked || quiet(time.Now()) || prefs.QuietTo > time.Now().UnixMilli() || recording()
+	return testMode || locked || quietWith(time.Now(), prefs) || prefs.QuietTo > time.Now().UnixMilli() || recording()
 }
 func bindKeys() {
 	k := prefs.RecordKey + "/" + prefs.PaletteKey

@@ -44,6 +44,7 @@ struct ResponsesClient {
 
     func turn(access: ModelAccess, instructions: String, input: [[String: Any]],
               tools: [[String: Any]], searchRequired: Bool = false) async throws -> ResponseTurn {
+        let instructions=instructions+"\n"+AppStrings.replyInstruction
         let token=access.endpoint.base.absoluteString+"|"+access.model+"|"+access.endpoint.options.sorted{$0.key<$1.key}.map{$0.key+"="+$0.value}.joined(separator:"&")
         var selected=access
         if access.endpoint.automatic,let known=await DiscoveredModelProtocols.shared.get(token){selected.endpoint=try access.endpoint.using(known)}

@@ -15,7 +15,7 @@ SRC = 'WhaleBreath-source.zip'
 ASSETS = [MAC, WIN, SRC]
 BAD = re.compile(rb'(?i)(?:sk-(?:proj-|svcacct-)?[a-z0-9_-]{16,}|gh[pousr]_[a-z0-9]{28,}|github_pat_[a-z0-9_]{25,}|AIza[a-z0-9_-]{28,}|AKIA[A-Z0-9]{16}|-----BEGIN [^-\n]{0,25}PRIVATE KEY-----|bearer\s+[a-z0-9._-]{24,}|(?<![a-z0-9])/(?:Users|home)/[^/| \r\n]{1,80}/|[A-Z]:\\Users\\[^\\\s]+\\|wxid_[a-z0-9]{6,}|https?://[^/ \r\n]+:[^/ \r\n]+@)')
 blocked = {'.git','dist','.env','Phase2Evidence','Phase2Tests','SpeechRuntime','Application Support','private','backup','backups'}
-json_files = {'tools/parity/mac-contract.json','tools/parity/package.json','tools/parity/package-lock.json','macos/Resources/ThirdParty/stretchly-ideas.json','macos/Resources/CatSounds/levels.json'}
+json_files = {'macos/Resources/Localization/en.json','windows/desktop/language.json','windows/desktop/art/cat-motion.json','tools/parity/mac-contract.json','tools/parity/package.json','tools/parity/package-lock.json','macos/Resources/ThirdParty/stretchly-ideas.json','macos/Resources/CatSounds/levels.json'}
 
 def require(condition, reason):
     if not condition:
@@ -34,7 +34,7 @@ def reviewed():
         p=ROOT/name
         require(p.resolve()==p and p.is_relative_to(ROOT) and p.is_file() and not p.is_symlink(),name)
         require(not blocked.intersection(PurePosixPath(name).parts) and '..' not in name and '\\' not in name,name)
-        require((name.startswith('docs/screenshots/') and p.suffix=='.jpeg') or name in {'.github/workflows/windows.yml','windows/go.sum','README.md','BUILD.md','PRIVACY.md','docs/模型服务.md','docs/跨平台对照.md','docs/验证记录-v2.26.0.md','LICENSE','.gitignore','tools/files.txt','windows/yarn.png'} or
+        require((name.startswith('docs/screenshots/') and p.suffix=='.jpeg') or name in {'.github/workflows/windows.yml','windows/go.sum','README.md','BUILD.md','PRIVACY.md','docs/模型服务.md','docs/跨平台对照.md','docs/验证记录-v2.26.0.md','docs/更新-v2.27.md','LICENSE','.gitignore','tools/files.txt','windows/yarn.png'} or
                 name.startswith(('macos/','windows/','tools/')) and
                 ((name.startswith('windows/desktop/art/') and p.suffix in {'.wav','.png'}) or
                  (name.startswith('windows/') and p.suffix in {'.cjs','.html','.css'}) or
@@ -42,7 +42,8 @@ def reviewed():
                  name in json_files or name=='macos/Info.plist' or
                  (name.startswith('macos/Resources/CatSounds/') and p.suffix=='.wav')),name)
         b=p.read_bytes()
-        require(len(b)<2_000_000,name)
+        limit=2_500_000 if name.startswith('windows/desktop/art/pet') and name.endswith('.png') else 2_000_000
+        require(len(b)<limit,name)
         scan(name,b)
         yield name,b
 
@@ -50,7 +51,7 @@ def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 def check_mac():
-    allowed={'Info.plist','MacOS/WhaleBreath','_CodeSignature/CodeResources','Resources/LICENSE.txt','Resources/WhaleCompanion.icns','Resources/art/CompanionTemplate.png','Resources/art/app-icon.png'}
+    allowed={'Info.plist','MacOS/WhaleBreath','_CodeSignature/CodeResources','Resources/Localization/en.json','Resources/LICENSE.txt','Resources/WhaleCompanion.icns','Resources/art/CompanionTemplate.png','Resources/art/app-icon.png'}
     allowed.update('Resources/sounds/'+s+'.wav' for s in ['wood','water','ceramic','harp','bowl'])
     allowed.update(p[6:] for p,_ in reviewed() if p.startswith('macos/Resources/'))
     with zipfile.ZipFile(DIST/MAC) as z:

@@ -96,6 +96,7 @@ struct CardRow: Layout {
 /// A single native button across the entire row. Defer building optional
 /// content until it is opened, including the advanced voice configuration.
 struct InlineDetails<Detail:View>:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let title:String
     private let external:Binding<Bool>?
     @ViewState private var open=false
@@ -111,7 +112,7 @@ struct InlineDetails<Detail:View>:View {
                 HStack(spacing:9){
                     Image(systemName:expanded.wrappedValue ? "chevron.down":"chevron.right")
                         .font(.system(size:11,weight:.semibold)).frame(width:13).foregroundStyle(.secondary)
-                    Text(title).font(.system(size:14,weight:.medium))
+                    Text(L(title)).font(.system(size:14,weight:.medium))
                     Spacer(minLength:0)
                 }.frame(maxWidth:.infinity,minHeight:24).contentShape(Rectangle())
             }.buttonStyle(.plain)
@@ -122,6 +123,7 @@ struct InlineDetails<Detail:View>:View {
 }
 
 struct CardHeading<Trailing: View>: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let title: String
     let symbol: String
     @ViewBuilder let trailing: () -> Trailing
@@ -131,7 +133,7 @@ struct CardHeading<Trailing: View>: View {
             Image(systemName:symbol)
                 .font(.system(size:15,weight:.medium)).foregroundStyle(.tint)
                 .frame(width:20,height:20)
-            Text(title).font(.system(size:16,weight:.semibold)).accessibilityAddTraits(.isHeader)
+            Text(L(title)).font(.system(size:16,weight:.semibold)).accessibilityAddTraits(.isHeader)
             Spacer(minLength:8)
             trailing()
         }.frame(minHeight:WorkspaceLayout.headingHeight)

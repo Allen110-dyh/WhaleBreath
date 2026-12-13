@@ -125,7 +125,7 @@ function planDraft(kind,automatic=false){
   })
  }
  if(automatic)return apply()
- dialog('建议安排',items.map(i=>row(esc(i.title),i.date+'　'+i.time+' – '+hh(minute(i.time)+i.minutes))).join('')+empty('保留固定安排。无合适空档的事项继续留在未排期清单。'),'一键排入',apply)
+ dialog('建议安排',items.map(i=>row(userText(i.title),i.date+'　'+i.time+' – '+hh(minute(i.time)+i.minutes))).join('')+empty('保留固定安排。无合适空档的事项继续留在未排期清单。'),'一键排入',apply)
 }
 function project(){return db.projects.find(x=>x.id===projectID)}
 function formValue(s){return document.querySelector('[name="'+s+'"]')?.value.trim()||''}
@@ -361,7 +361,7 @@ async function lookup(text,kind='新闻',pid=''){
  }catch(e){closeDialog();issue(e)}
 }
 function readAloud(text,briefing=false){
- if(now().getHours()<9||p().quietTo>Date.now())return toast('静音时段，保留文字')
+ if(Whale.quiet(p(),now())||p().quietTo>Date.now())return toast('静音时段，保留文字')
  replay=text
  api('speak',{text,voice:briefing&&p().briefVoice!=='跟随对话'?p().briefVoice:p().voice})
 }
@@ -433,7 +433,7 @@ async function run(name,el){
  case 'resolved':change('已更新进展',()=>{const r=project().records.find(r=>r.id===id);r.closed=!r.closed});break
  case 'digest':{
   let pr=project(),r=pr.records.filter(x=>x.date===today()),done=db.tasks.filter(t=>t.project===pr.id&&t.done?.includes(today()))
-  dialog('科研日报 · '+pr.title,empty('完成 '+done.length+' 项，新增 '+r.length+' 条进展。')+done.map(t=>row('已完成',esc(t.title))).join('')+r.map(x=>row(esc(x.kind),esc(x.text))).join('')+empty('下一步　'+esc(pr.records.find(x=>x.kind==='下一步'&&!x.closed)?.text||'暂未填写')));break}
+  dialog('科研日报 · '+pr.title,empty('完成 '+done.length+' 项，新增 '+r.length+' 条进展。')+done.map(t=>row('已完成',userText(t.title))).join('')+r.map(x=>row(esc(x.kind),userText(x.text))).join('')+empty('下一步　'+esc(pr.records.find(x=>x.kind==='下一步'&&!x.closed)?.text||'暂未填写')));break}
  case 'toTask':taskEditor(null,{title:project().records.find(r=>r.id===id).text.slice(0,260),project:projectID});break
  case 'track':dialog('添加追踪来源',field('类型',select('kind',['arXiv','Crossref','GitHub','RSS','Zotero','目录'],'arXiv'))+field('关键词、订阅地址或目录名称',input('title',project().title,'','text','required'))+empty('目录由你在检查时手动选择。公开检索会发送关键词。'),'添加',f=>change('已添加来源',()=>project().sources.push({...f,id:uid()})));break
  case 'scan':{let s=project().sources.find(x=>x.id===id);await lookup(s.title,s.kind,projectID);break}
@@ -519,7 +519,7 @@ async function run(name,el){
   let rows=on(db,d).filter(x=>!completed(x,d)&&!x.fixed&&x.repeat==='单次')
   if(!rows.length)return toast('没有可顺延的普通待办。')
   change('已顺延 '+rows.length+' 项',()=>rows.forEach(t=>t.date=shift(d,1)));break}
- case 'mute':{let x=now();if(x.getHours()>=9)x.setDate(x.getDate()+1);x.setHours(9,0,0,0);changePref('quietTo',p().quietTo>Date.now()?0:+x);break}
+ case 'mute':{changePref('quietTo',p().quietTo>Date.now()?0:Whale.muteUntil(p(),now()));break}
  case 'tryVoice':readAloud('下午好。整理好眼前的事，别忘了起身活动一下。');break
  case 'terms':editText('发音词典','每行写一个词和读法，例如 API=诶批艾',p().terms,v=>changePref('terms',v));break
  case 'runtime':dialog('语音配置',empty('使用系统声音无需密钥。离线普通话和 Edge 朗读请先安装可选语音包。Edge 会发送朗读文本，Azure 使用自己的凭据。')+field('Azure 区域',input('region',p().region))+field('Azure 密钥',input('key','','留空保持不变','password'))+bare('voiceHelp','查看语音包安装说明'),'保存',async f=>{
@@ -776,7 +776,7 @@ window.deliver=(event,value)=>{
   if(value)$('#top').insertAdjacentHTML('afterbegin','<div id=player>'+bare('pauseSpeech','暂停')+bare('resumeSpeech','继续')+bare('stopSpeech','停止')+'</div>')
   
  }
- if(event==='speechEnd'&&p().continuous&&chatOpen&&!voiceState&&p().reply&&window.speechKind==='reply'&&now().getHours()>=9)api('record',{text:'auto'})
+ if(event==='speechEnd'&&p().continuous&&chatOpen&&!voiceState&&p().reply&&window.speechKind==='reply'&&!Whale.quiet(p(),now())&&p().quietTo<=Date.now())api('record',{text:'auto'})
  if(event==='preview'&&$('[data-a=preview]'))$('[data-a=preview]').textContent=value?'结束预览':'加速预览 12 秒'
  if(event==='event'){
   if(value==='palette'){if(chatOpen&&$('#draft')===document.activeElement)run('chat');else openChat()}

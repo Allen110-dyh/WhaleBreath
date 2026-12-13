@@ -6,6 +6,7 @@ import SwiftUI
 typealias ViewState<Value> = SwiftUI.State<Value>
 
 struct LifeWorkspace: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @ObservedObject var host:LifeHost
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -35,6 +36,7 @@ struct LifeWorkspace: View {
         .buttonStyle(WhaleCapsuleButtonStyle())
         .animation(reduceMotion ? nil:LifeMotion.spring,value:host.section)
         .animation(reduceMotion ? nil:LifeMotion.spring,value:host.drawer)
+        .environment(\.locale,localization.locale)
         .preferredColorScheme(host.appearance=="light" ? .light : host.appearance=="dark" ? .dark:nil)
         .sheet(item:$host.modal) { item in
             switch item {
@@ -53,7 +55,7 @@ struct LifeWorkspace: View {
             Rectangle().fill(.primary.opacity(0.09)).frame(width:WorkspaceLayout.divider).allowsHitTesting(false)
             VStack(spacing:0) {
                 HStack {
-                    Text(host.section.rawValue)
+                    Text(L(host.section.rawValue))
                         .font(.system(size:21,weight:.semibold)).accessibilityAddTraits(.isHeader)
                         .fixedSize()
                     Spacer(minLength:0)
@@ -62,7 +64,7 @@ struct LifeWorkspace: View {
                         HStack(spacing:8) {
                             Text(host.toast).font(.system(size:13,weight:.medium)).lineLimit(2).help(host.toast)
                             if host.toastUndo != nil {
-                                Button("撤销"){host.undoToastAction()}.buttonStyle(.link).fixedSize()
+                                Button(L("撤销")){host.undoToastAction()}.buttonStyle(.link).fixedSize()
                                     .accessibilityIdentifier("workspace.undo")
                             }
                         }
@@ -73,7 +75,7 @@ struct LifeWorkspace: View {
                     }
                     if host.section == .today && !host.drawer {
                         CatMenu(host:host)
-                        Button{host.modal = .models}label:{Label("选择模型",systemImage:"cpu")}
+                        Button{host.modal = .models}label:{Label(L("选择模型"),systemImage:"cpu")}
                             .accessibilityIdentifier("today.models")
                             .fixedSize()
                     }
@@ -118,7 +120,7 @@ struct LifeWorkspace: View {
             HStack(spacing:9) {
                 Image(nsImage:CompanionMark.sidebar).resizable().interpolation(.high)
                     .frame(width:31,height:31).accessibilityHidden(true)
-                Text("鲸鲸有条")
+                Text(L("鲸鲸有条"))
             }.font(.system(size:17,weight:.semibold))
                 .frame(height:36).padding(.leading,11).padding(.top,8).padding(.bottom,12)
             ForEach(LifeSection.allCases) { section in
@@ -130,7 +132,7 @@ struct LifeWorkspace: View {
                     HStack(spacing:9) {
                         Image(systemName:section.icon).frame(width:19)
                             .foregroundStyle(selected ? Color.accentColor : .secondary)
-                        Text(section.rawValue)
+                        Text(L(section.rawValue))
                     }
                     .font(.system(size:13,weight:selected ? .semibold:.medium))
                     .padding(.horizontal,11).frame(maxWidth:.infinity,minHeight:38,alignment:.leading)
@@ -190,6 +192,7 @@ struct FocusTiming {
 }
 
 struct RhythmTime: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     var body:some View {
         TimelineView(.periodic(from:.now,by:1)){clock in
@@ -200,13 +203,14 @@ struct RhythmTime: View {
 }
 
 struct FocusButton:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     var compact=false
     @ObservedObject private var rhythm:LifeRhythmState
     init(host:LifeHost,compact:Bool=false) { self.host=host;self.compact=compact;rhythm=host.rhythm }
 
     var body:some View {
-        Button(rhythm.focusEnd==nil ? (compact ? "专注":"开始专注"):(host.focusRest ? "结束休息":"结束专注")) {
+        Button(L(rhythm.focusEnd==nil ? (compact ? "专注":"开始专注"):(host.focusRest ? "结束休息":"结束专注"))) {
             Task {
                 if rhythm.focusEnd==nil {await host.startFocus()}
                 else {await host.finishFocus()}
@@ -216,6 +220,7 @@ struct FocusButton:View {
 }
 
 struct BriefSpace: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var history:ForegroundHistory
     @ViewState private var inspecting:UsageInspection?
@@ -241,9 +246,9 @@ struct BriefSpace: View {
                     LifeSegments(values:[RoutineKind.morning,.evening],selection:$status.selected,name:{$0 == .morning ? "早报":"晚报"}).frame(maxWidth:198)
                     Spacer()
                     if rhythm.quiet {
-                        Label("静音中",systemImage:"speaker.slash").font(.system(size:13,weight:.medium)).foregroundStyle(.secondary)
+                        Label(L("静音中"),systemImage:"speaker.slash").font(.system(size:13,weight:.medium)).foregroundStyle(.secondary)
                     } else {
-                        Button{host.playBrief(kind)}label:{Label("收听",systemImage:"play.fill")}
+                        Button{host.playBrief(kind)}label:{Label(L("收听"),systemImage:"play.fill")}
                             .buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
                     }
                 }
@@ -276,6 +281,7 @@ struct BriefSpace: View {
 }
 
 struct HealthSpace: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     @ObservedObject var host:LifeHost
     @ObservedObject private var preferences:LifePreferencesState
     @ObservedObject private var plan:PlanStore
@@ -291,9 +297,9 @@ struct HealthSpace: View {
                     .frame(maxWidth:380).accessibilityIdentifier("health.pages")
                 Spacer(minLength:4)
                 Menu {
-                    Button("安静到早上"){host.quietTonight()}
-                    Button("调整作息提醒"){host.settingsGroup="健康与作息";host.section = .settings}
-                }label:{Image(systemName:"ellipsis.circle")}.fixedSize().accessibilityLabel("更多健康操作")
+                    Button(L("安静到早上")){host.quietTonight()}
+                    Button(L("调整作息提醒")){host.settingsGroup="健康与作息";host.section = .settings}
+                }label:{Image(systemName:"ellipsis.circle")}.fixedSize().accessibilityLabel(L("更多健康操作"))
             }
             switch host.healthPanel {
             case .today:
@@ -304,7 +310,7 @@ struct HealthSpace: View {
                     RhythmTime(host:host)
                     Spacer()
                     FocusButton(host:host)
-                    Button("回顾今天"){host.drawer=true;host.submit("今天的习惯怎么样")}
+                    Button(L("回顾今天")){host.drawer=true;host.submit("今天的习惯怎么样")}
                 }.lifeCard(compact:true)
                 CardRow(minimum:320) {
                     AttentionDetails(host:host).lifeCard(fillRow:true)
@@ -323,8 +329,8 @@ struct HealthSpace: View {
             VStack(alignment:.leading,spacing:10) {
                 CardHeading(title:"随手记",symbol:"square.and.pencil") {EmptyView()}
                 HStack {
-                    TextField("把想到的事留在这里",text:$note).onSubmit(saveNote)
-                    Button("记下",action:saveNote).disabled(note.trimmingCharacters(in:.whitespaces).isEmpty)
+                    TextField(L("把想到的事留在这里"),text:$note).onSubmit(saveNote)
+                    Button(L("记下"),action:saveNote).disabled(note.trimmingCharacters(in:.whitespaces).isEmpty)
                 }
                 ForEach(host.life.notes){item in
                     HStack{Text(item.text);Spacer();Button(role:.destructive){host.removeNote(item.id)}label:{Image(systemName:"trash")}.buttonStyle(.plain)}
@@ -340,8 +346,8 @@ struct HealthSpace: View {
         let habits=defaults+host.habits.map{($0.id.uuidString,$0.title,"checkmark.circle")}
         return VStack(alignment:.leading,spacing:12) {
             CardHeading(title:"今天的习惯",symbol:"checkmark.circle") {
-                Text("已记录 \(counts.values.filter{$0>0}.count) 类").font(.system(size:13)).foregroundStyle(.secondary)
-                Button("新增习惯"){host.modal = .habit}
+                Text(L("已记录 \(counts.values.filter{$0>0}.count) 类")).font(.system(size:13)).foregroundStyle(.secondary)
+                Button(L("新增习惯")){host.modal = .habit}
             }
             ViewThatFits(in:.horizontal) {
                 habitGrid(habits,counts:counts,columns:4).frame(minWidth:600)
@@ -368,7 +374,7 @@ struct HealthSpace: View {
                     .padding(.horizontal,12).frame(maxWidth:.infinity,minHeight:42)
                     .background(Color.accentColor.opacity(count>0 ? 0.13:0.045),in:RoundedRectangle(cornerRadius:10))
                     .contentShape(Rectangle())
-                }.buttonStyle(.plain).help("记录"+item.1)
+                }.buttonStyle(.plain).help(L("记录"+item.1))
             }
         }
     }
@@ -379,7 +385,7 @@ struct HealthSpace: View {
         let total=values.reduce(0,+)
         return VStack(alignment:.leading,spacing:10) {
             CardHeading(title:"最近七天",symbol:"chart.bar") {
-                Picker("图表内容",selection:$measure) {
+                Picker(L("图表内容"),selection:$measure) {
                     ForEach(["自动专注","频繁切换","娱乐时长","番茄专注","夜间用屏","喝水达成"],id:\.self){Text($0)}
                 }.pickerStyle(.menu).labelsHidden().frame(width:108)
             }
@@ -389,20 +395,20 @@ struct HealthSpace: View {
                         BarMark(x:.value("日期",String(days[i].suffix(5))),y:.value(measure,values[i]))
                             .cornerRadius(3).foregroundStyle(Color.accentColor.opacity(i==days.count-1 ? 1:0.5))
                     }
-                }.frame(height:102).accessibilityLabel("最近七天"+measure)
+                }.frame(height:102).accessibilityLabel(L("最近七天"+measure))
                 if measure=="喝水达成" {
-                    Text("最近七天有 \(values.filter{$0>=100}.count) 天达到喝水目标。")
+                    Text(L("最近七天有 \(values.filter{$0>=100}.count) 天达到喝水目标。"))
                         .font(.system(size:13)).foregroundStyle(.secondary)
                 } else {
-                    Text("累计 \(total) 分钟 · 今天 \(values.last ?? 0) 分钟")
+                    Text(L("累计 \(total) 分钟 · 今天 \(values.last ?? 0) 分钟"))
                         .font(.system(size:13)).foregroundStyle(.secondary)
                 }
             } else if let i=values.firstIndex(where:{$0>0}) {
                 let label=days[i]==host.today ? "今天":String(days[i].suffix(5))
-                Text(label+" · "+String(values[i])+(measure=="喝水达成" ? "%":" 分钟"))
+                Text(L(label+" · "+String(values[i])+(measure=="喝水达成" ? "%":" 分钟")))
                     .font(.system(size:18,weight:.semibold)).monospacedDigit()
             } else {
-                Text("最近七天暂无「\(measure)」记录。").font(.system(size:13)).foregroundStyle(.secondary)
+                Text(L("最近七天暂无「\(measure)」记录。")).font(.system(size:13)).foregroundStyle(.secondary)
             }
         }.lifeCard(fillRow:true)
     }
@@ -421,6 +427,7 @@ struct HealthSpace: View {
 }
 
 struct PlayerBar: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject var player:SpeechPlayer
 
@@ -431,7 +438,7 @@ struct PlayerBar: View {
                 if !player.progress.isEmpty {Text(player.progress).monospacedDigit().fixedSize()}
                 VStack(alignment:.leading,spacing:3){
                     if let item=player.current {Text(item.title).font(.system(size:14,weight:.medium)).lineLimit(1)}
-                    if player.loading {Text("正在准备语音…").font(.system(size:13))}
+                    if player.loading {Text(L("正在准备语音…")).font(.system(size:13))}
                     else if !player.engineName.isEmpty {Text(player.engineName).font(.system(size:13)).lineLimit(1)}
                     if player.needsRepair {
                         Button(player.status+" 查看语音设置"){host.openSpeechSettings()}
@@ -440,23 +447,24 @@ struct PlayerBar: View {
                 }
                 Spacer()
                 if player.current != nil {
-                    Button{player.previous()}label:{Image(systemName:"backward.end.fill")}.accessibilityLabel("上一条").disabled(player.loading)
-                    Button{player.toggle()}label:{Image(systemName:player.playing ? "pause.fill":"play.fill")}.accessibilityLabel(player.playing ? "暂停":"继续").disabled(player.loading)
-                    Button{player.next()}label:{Image(systemName:"forward.end.fill")}.accessibilityLabel("下一条").disabled(player.loading)
+                    Button{player.previous()}label:{Image(systemName:"backward.end.fill")}.accessibilityLabel(L("上一条")).disabled(player.loading)
+                    Button{player.toggle()}label:{Image(systemName:player.playing ? "pause.fill":"play.fill")}.accessibilityLabel(L(player.playing ? "暂停":"继续")).disabled(player.loading)
+                    Button{player.next()}label:{Image(systemName:"forward.end.fill")}.accessibilityLabel(L("下一条")).disabled(player.loading)
                     if player.playing && (host.life.speech?.bargeIn ?? true) {
-                        Button{host.voice.start(interrupt:true)}label:{Image(systemName:"mic")}.accessibilityLabel("用语音暂停或切换")
+                        Button{host.voice.start(interrupt:true)}label:{Image(systemName:"mic")}.accessibilityLabel(L("用语音暂停或切换"))
                     }
                     Menu(String(format:"%.1f×",player.rate)){
                         ForEach([0.8,1,1.2,1.5],id:\.self){value in Button(String(format:"%.1f 倍",value)){player.setRate(value)}}
                     }.fixedSize()
                 }
-                Button{host.stopSpeech()}label:{Image(systemName:"stop.fill")}.accessibilityLabel("停止播报")
+                Button{host.stopSpeech()}label:{Image(systemName:"stop.fill")}.accessibilityLabel(L("停止播报"))
             }.padding(.horizontal,18).padding(.vertical,10).background(.thinMaterial)
         }
     }
 }
 
 struct ConversationDrawer: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let voice:VoiceInput
     @ObservedObject private var assistant:DeskAssistant
@@ -477,13 +485,13 @@ struct ConversationDrawer: View {
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             HStack {
-                Label("随口说",systemImage:"bubble.left.and.text.bubble.right").font(.headline)
+                Label(L("随口说"),systemImage:"bubble.left.and.text.bubble.right").font(.headline)
                 Spacer()
                 Menu {ForEach(assistant.conversations.reversed()){row in Button(row.title){host.endConversation();assistant.openConversation(row.id)}}}
-                label:{Image(systemName:"clock.arrow.circlepath")}.accessibilityLabel("历史对话").fixedSize()
-                Button{host.endConversation();assistant.newConversation()}label:{Image(systemName:"plus.bubble")}.accessibilityLabel("新对话")
+                label:{Image(systemName:"clock.arrow.circlepath")}.accessibilityLabel(L("历史对话")).fixedSize()
+                Button{host.endConversation();assistant.newConversation()}label:{Image(systemName:"plus.bubble")}.accessibilityLabel(L("新对话"))
                 Button{host.drawer=false}label:{Image(systemName:"xmark").frame(width:16,height:16)}
-                    .accessibilityLabel("关闭随口说").help("关闭随口说并停止语音")
+                    .accessibilityLabel(L("关闭随口说")).help(L("关闭随口说并停止语音"))
             }
             Button{host.modal = .models} label:{
                 HStack(spacing:7) {
@@ -494,7 +502,7 @@ struct ConversationDrawer: View {
                     Image(systemName:"chevron.up.chevron.down")
                 }.padding(.horizontal,10).frame(minHeight:32).contentShape(Rectangle())
                     .background(.thinMaterial,in:RoundedRectangle(cornerRadius:9))
-            }.buttonStyle(.plain).help("选择对话模型").accessibilityIdentifier("chat.models")
+            }.buttonStyle(.plain).help(L("选择对话模型")).accessibilityIdentifier("chat.models")
             if assistant.messages.isEmpty {
                 VStack(alignment:.leading,spacing:10) {
                     ForEach(suggestions,id:\.self){ suggestion in
@@ -523,7 +531,7 @@ struct ConversationDrawer: View {
                 }
             }
             VoiceTurnControls(host:host)
-            if rhythm.quiet {Text("当前静音，回复以文字显示。").font(.caption).foregroundStyle(.secondary)}
+            if rhythm.quiet {Text(L("当前静音，回复以文字显示。")).font(.caption).foregroundStyle(.secondary)}
             ConversationInput(host:host,voice:voice,assistant:assistant)
                 .id(assistant.selectedConversation)
         }.padding(14).onExitCommand {
@@ -534,6 +542,7 @@ struct ConversationDrawer: View {
 }
 
 private struct ConversationInput: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject var voice:VoiceInput
     @ObservedObject var assistant:DeskAssistant
@@ -542,7 +551,7 @@ private struct ConversationInput: View {
     var body:some View {
         VStack(spacing:8) {
             HStack(alignment:.bottom,spacing:7) {
-                TextField("说件事，或输入安排",text:Binding(get:{input},set:{text in input=text;assistant.draft=text}),axis:.vertical)
+                TextField(L("说件事，或输入安排"),text:Binding(get:{input},set:{text in input=text;assistant.draft=text}),axis:.vertical)
                     .textFieldStyle(.plain).lineLimit(1...5)
                     .padding(.horizontal,9).padding(.vertical,7)
                     .background(.background.opacity(0.55),in:RoundedRectangle(cornerRadius:10))
@@ -556,7 +565,7 @@ private struct ConversationInput: View {
                 VoiceButton(host:host,voice:voice,assistant:assistant)
                 Button(action:send) {Image(systemName:"arrow.up").frame(width:15,height:18)}
                     .buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
-                    .accessibilityLabel("发送").help("发送")
+                    .accessibilityLabel(L("发送")).help(L("发送"))
                     .disabled(input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || assistant.busy || voice.active)
             }
             HoldToTalk(host:host,voice:voice,assistant:assistant)
@@ -570,6 +579,7 @@ private struct ConversationInput: View {
 }
 
 private struct AssistantBubble: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject var assistant:DeskAssistant
     @ObservedObject var plan:PlanStore
@@ -582,13 +592,13 @@ private struct AssistantBubble: View {
             Text(message.text).textSelection(.enabled)
                 .fixedSize(horizontal:false,vertical:true).lineSpacing(2)
             ForEach(Array(message.items.enumerated()),id:\.offset) {item in Label(item.element,systemImage:"checkmark.circle")}
-            if message.reversed {Text("已撤销").font(.caption).foregroundStyle(.secondary)}
+            if message.reversed {Text(L("已撤销")).font(.caption).foregroundStyle(.secondary)}
             if latest,!assistant.busy,let project=pendingGoal,let goal=project.goal {
                 VStack(alignment:.leading,spacing:8){
-                    Label("上次未保存的目标",systemImage:"target").font(.headline)
+                    Label(L("上次未保存的目标"),systemImage:"target").font(.headline)
                     Text(project.title).font(.callout.weight(.medium))
                     ResearchGoalTimeline(rows:ResearchGoalLine.lines(goal),compact:true)
-                    Button(plan.state.autonomy.executionMode == .adviseOnly ? "预览目标":"写入课题目标"){
+                    Button(L(plan.state.autonomy.executionMode == .adviseOnly ? "预览目标":"写入课题目标")){
                         let current=ProjectGoalFlow.pendingRecovery(assistant.messages,state:plan.state,now:Date(),calendar:host.engine.cal)
                         guard current==project else{pendingGoal=nil;return}
                         host.submit("补写上次目标")
@@ -598,7 +608,7 @@ private struct AssistantBubble: View {
             if latest,!assistant.busy,let question=message.projectGoalQuestion {
                 ForEach(Array(question.snapshots.enumerated()),id:\.element.id){index,project in
                     Button("\(index+1) · "+project.title){host.submit("第\(index+1)个")}
-                        .accessibilityLabel("写入课题"+project.title)
+                        .accessibilityLabel(L("写入课题"+project.title))
                 }
             }
             if let rows=message.cards,!rows.isEmpty {
@@ -609,9 +619,9 @@ private struct AssistantBubble: View {
             if latest,!assistant.busy,let ticket=message.agendaTicket,ticket.slot != .browse {
                 HStack(spacing:6) {
                     Image(systemName:"bubble.left.and.bubble.right")
-                    Text(ticket.slot == .choose ? "说序号或点选一项":ticket.slot == .time ? "直接说时间即可":"直接说事项名称")
+                    Text(L(ticket.slot == .choose ? "说序号或点选一项":ticket.slot == .time ? "直接说时间即可":"直接说事项名称"))
                     Spacer(minLength:0)
-                    Button("算了"){host.submit("取消本次操作")}.buttonStyle(.link)
+                    Button(L("算了")){host.submit("取消本次操作")}.buttonStyle(.link)
                 }.font(.callout).foregroundStyle(.secondary)
             }
             if let matches=message.matches,message.projectGoalQuestion==nil {
@@ -621,22 +631,22 @@ private struct AssistantBubble: View {
                 ForEach(links.prefix(5)){item in ReferenceActions(host:host,reference:item,origin:"对话资料")}
             }
             if latest, let recovery=assistant.recovery, recovery.messageID == message.id {
-                Button("授权并重试"){assistant.authorizeAndRetry(message.id)}.disabled(assistant.busy)
+                Button(L("授权并重试")){assistant.authorizeAndRetry(message.id)}.disabled(assistant.busy)
             }
             if let id=message.proposalID,assistant.canConfirm(id) {
                 HStack {
-                    Button("确认调整"){Task{await assistant.confirmProposal(id)}}
-                    Button("保留原计划"){assistant.discardProposal()}
+                    Button(L("确认调整")){Task{await assistant.confirmProposal(id)}}
+                    Button(L("保留原计划")){assistant.discardProposal()}
                 }.font(.caption)
             }
             if message.outlineDay != nil, latest, !assistant.busy,plan.state.autonomy.executionMode != .adviseOnly {
-                Button("按此安排"){host.submit("按这份计划安排")}
+                Button(L("按此安排")){host.submit("按这份计划安排")}
                     .buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
             }
             if !myMessage {
                 HStack(spacing:12) {
                     if let id=message.operationID,!message.reversed,assistant.canUndo(id) {
-                        Button("撤销"){Task{await assistant.undo(id)}}.disabled(assistant.busy)
+                        Button(L("撤销")){Task{await assistant.undo(id)}}.disabled(assistant.busy)
                     }
                     Spacer()
                     ReplyPlayback(host:host,message:message,player:host.speech,rhythm:host.rhythm)
@@ -645,7 +655,7 @@ private struct AssistantBubble: View {
                         let board=NSPasteboard.general
                         board.clearContents()
                         board.setString(([message.text]+message.items).joined(separator:"\n"),forType:.string)
-                    } label:{Image(systemName:"doc.on.doc")}.accessibilityLabel("复制答复").help("复制答复")
+                    } label:{Image(systemName:"doc.on.doc")}.accessibilityLabel(L("复制答复")).help(L("复制答复"))
                 }.font(.callout).buttonStyle(.borderless)
             }
         }
@@ -677,26 +687,26 @@ private struct AssistantBubble: View {
                 Button{host.toggleTask(live,occurrence:occurrence)}label:{Image(systemName:checked ? "checkmark.circle.fill":"circle")}
                     .disabled(live.repeatRule != nil && occurrence==nil)
                     .buttonStyle(.plain).foregroundStyle(.tint)
-                    .help(checked ? "标为未完成":"完成任务")
+                    .help(L(checked ? "标为未完成":"完成任务"))
                     .accessibilityLabel(checked ? "标为未完成":"完成"+live.title)
             } else { Image(systemName:item.domain.icon).foregroundStyle(.tint) }
             VStack(alignment:.leading,spacing:2) {
                 Text(removed ? ReminderTiming.cleanTitle(item.title):item.title)
                     .fontWeight(.medium).lineLimit(2).strikethrough(checked)
-                Text(removed ? (message.reversed ? "已撤销":"已移除") : detail(item,occurrence:occurrence,checked:checked))
+                Text(L(removed ? (message.reversed ? "已撤销":"已移除") : detail(item,occurrence:occurrence,checked:checked)))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength:2)
             if choosing {
-                Button("选这项"){host.submit("第"+String(position ?? 1)+"项")}
+                Button(L("选这项")){host.submit("第"+String(position ?? 1)+"项")}
                     .buttonStyle(.borderless).disabled(removed || assistant.busy)
-                    .accessibilityLabel("选择第\(position ?? 1)项"+item.title)
+                    .accessibilityLabel(L("选择第\(position ?? 1)项"+item.title))
             } else if let live,!draft {
                 if live.startAt==nil,!live.isCompleted {
                     Button {Task{await host.placeInOpening(live.id)}} label:{Image(systemName:"calendar.badge.plus")}
-                        .help("排进最近空档").accessibilityLabel("排进最近空档").buttonStyle(.borderless)
+                        .help(L("排进最近空档")).accessibilityLabel(L("排进最近空档")).buttonStyle(.borderless)
                 }
-                Button("修改"){host.modal = .task(live)}.buttonStyle(.borderless)
+                Button(L("修改")){host.modal = .task(live)}.buttonStyle(.borderless)
             }
         }.padding(8).background(.thinMaterial,in:RoundedRectangle(cornerRadius:9))
             .opacity(removed ? 0.65:1)
@@ -716,6 +726,7 @@ private struct AssistantBubble: View {
 }
 
 private struct ReplyPlayback:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let message:DeskMessage
     @ObservedObject var player:SpeechPlayer
@@ -724,19 +735,20 @@ private struct ReplyPlayback:View {
         let reading=player.replyID==message.id
         Button {host.replayReply(message)} label:{
             Image(systemName:reading ? "stop.fill":"speaker.wave.2")
-        }.help(reading ? "停止":"朗读答复")
-            .accessibilityLabel(reading ? "停止":"朗读答复").disabled(rhythm.quiet)
+        }.help(L(reading ? "停止":"朗读答复"))
+            .accessibilityLabel(L(reading ? "停止":"朗读答复")).disabled(rhythm.quiet)
     }
 }
 
 private struct HoldToTalk: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject var voice:VoiceInput
     @ObservedObject var assistant:DeskAssistant
     @ViewState private var holding=false
 
     var body:some View {
-        Text(holding && voice.held ? "松开发送" : "按住说话")
+        Text(L(holding && voice.held ? "松开发送" : "按住说话"))
             .font(.callout.weight(.medium)).foregroundStyle(.secondary)
             .frame(maxWidth:.infinity,minHeight:28).background(.thinMaterial,in:Capsule())
             .contentShape(Capsule())
@@ -754,6 +766,7 @@ private struct HoldToTalk: View {
 }
 
 private struct VoiceButton:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject var voice:VoiceInput
     @ObservedObject var assistant:DeskAssistant
@@ -765,12 +778,13 @@ private struct VoiceButton:View {
                 .frame(width:16,height:18)
         }
         .disabled(assistant.busy && !voice.active)
-        .help(voice.active ? "停止并取消本次录音":!voice.unsent.isEmpty ? "继续刚才没说完的话":"点一下开始语音输入")
-        .accessibilityLabel(voice.active ? "取消录音":"语音输入")
+        .help(L(voice.active ? "停止并取消本次录音":!voice.unsent.isEmpty ? "继续刚才没说完的话":"点一下开始语音输入"))
+        .accessibilityLabel(L(voice.active ? "取消录音":"语音输入"))
     }
 }
 
 private struct VoiceMeter: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let voice:VoiceInput
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -790,14 +804,15 @@ private struct VoiceMeter: View {
                 if let remaining=voice.remaining {
                     Text(String(format:"再等 %.1f 秒",remaining)).monospacedDigit().foregroundStyle(.tint)
                 } else if !voice.held && !voice.interrupting {
-                    Text(voice.manual ? "手动发送":"正在听").foregroundStyle(.secondary)
+                    Text(L(voice.manual ? "手动发送":"正在听")).foregroundStyle(.secondary)
                 }
             }
-        }.accessibilityLabel("正在录音")
+        }.accessibilityLabel(L("正在录音"))
     }
 }
 
 private struct VoiceTurnControls: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var voice:VoiceInput
     @ObservedObject private var assistant:DeskAssistant
@@ -821,27 +836,27 @@ private struct VoiceTurnControls: View {
                     }
                     Spacer(minLength:0)
                     if voice.phase == .listening && !voice.interrupting && !voice.held {
-                        Button("说完了"){voice.finishTurn()}.help("停止录音并发送")
+                        Button(L("说完了")){voice.finishTurn()}.help(L("停止录音并发送"))
                     }
-                    Button("取消"){host.endConversation()}
+                    Button(L("取消")){host.endConversation()}
                 }
             }
         } else if assistant.busy || player.isVoiceReply {
             HStack(spacing:8) {
                 if assistant.busy || player.loading {ProgressView().controlSize(.small)}
-                Text(assistant.busy ? "正在处理…" : player.loading ? "正在合成语音…" : player.playing ? "正在回答" : "已暂停")
+                Text(L(assistant.busy ? "正在处理…" : player.loading ? "正在合成语音…" : player.playing ? "正在回答" : "已暂停"))
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
-                Button("停止"){host.cancelTurn()}
+                Button(L("停止")){host.cancelTurn()}
             }
         } else if !voice.unsent.isEmpty {
             VStack(alignment:.leading,spacing:6) {
                 Text(voice.status).font(.callout).foregroundStyle(.secondary)
                 ScrollView{Text(voice.unsent).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)}.frame(maxHeight:75)
                 HStack {
-                    Button("继续说"){host.mic(continuing:true)}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
-                    Button("就这样发"){voice.sendUnfinished()}
-                    Button("丢弃"){host.endConversation()}
+                    Button(L("继续说")){host.mic(continuing:true)}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
+                    Button(L("就这样发")){voice.sendUnfinished()}
+                    Button(L("丢弃")){host.endConversation()}
                 }
             }
         } else if !voice.status.isEmpty {
@@ -853,6 +868,7 @@ private struct VoiceTurnControls: View {
 }
 
 struct CommandPalette: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var assistant:DeskAssistant
     @ObservedObject private var plan:PlanStore
@@ -866,7 +882,7 @@ struct CommandPalette: View {
         VStack(alignment:.leading,spacing:14){
             HStack {
                 Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
-                TextField("随口说",text:$draft).font(.title2).textFieldStyle(.plain).focused($focused).onSubmit(commit)
+                TextField(L("随口说"),text:$draft).font(.title2).textFieldStyle(.plain).focused($focused).onSubmit(commit)
                 VoiceButton(host:host,voice:voice,assistant:assistant)
             }
             VoiceTurnControls(host:host)
@@ -879,7 +895,7 @@ struct CommandPalette: View {
                         if hits.isEmpty,let message=host.assistant.messages.last,message.role=="assistant" {
                             Text(message.items.isEmpty ? message.text : message.items.joined(separator:"\n")).lineLimit(3)
                             if assistant.recovery?.messageID==message.id {
-                                Button("授权并重试"){assistant.authorizeAndRetry(message.id)}.disabled(assistant.busy)
+                                Button(L("授权并重试")){assistant.authorizeAndRetry(message.id)}.disabled(assistant.busy)
                             }
                         }
                     }.frame(maxWidth:.infinity,alignment:.leading)
@@ -888,10 +904,10 @@ struct CommandPalette: View {
                 Spacer(minLength:0)
             }
             HStack {
-                Button("完整对话"){host.closeCommand();host.drawer=true;host.open()}
+                Button(L("完整对话")){host.closeCommand();host.drawer=true;host.open()}
                 Spacer()
-                Button("关闭"){host.closeCommand()}.keyboardShortcut(.cancelAction)
-                Button("发送",action:commit).disabled(voice.active || assistant.busy || draft.isEmpty)
+                Button(L("关闭")){host.closeCommand()}.keyboardShortcut(.cancelAction)
+                Button(L("发送"),action:commit).disabled(voice.active || assistant.busy || draft.isEmpty)
             }
         }.padding(22).frame(width:580,height:240)
          .background(LifeGlassBackdrop().ignoresSafeArea()).buttonStyle(WhaleCapsuleButtonStyle())
@@ -910,6 +926,7 @@ struct CommandPalette: View {
 }
 
 struct LifeMenu: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject private var plan:PlanStore
     @ObservedObject private var preferences:LifePreferencesState
@@ -920,9 +937,9 @@ struct LifeMenu: View {
         let day=host.overview(at:Date())
         return VStack(alignment:.leading,spacing:12) {
             HStack {
-                Text("鲸鲸有条").font(.headline)
+                Text(L("鲸鲸有条")).font(.headline)
                 Spacer()
-                if host.silent(){Label("静音中",systemImage:"speaker.slash").font(.callout).foregroundStyle(.secondary)}
+                if host.silent(){Label(L("静音中"),systemImage:"speaker.slash").font(.callout).foregroundStyle(.secondary)}
             }
             AttentionBadge(host:host)
             if let weather=host.life.cachedWeather {
@@ -942,18 +959,18 @@ struct LifeMenu: View {
             CatMenu(host:host)
             RecordingMenuButton(host:host)
             HStack {
-                Button("喝水 \(host.habitCounts(on:host.today)["water"] ?? 0)/\(host.life.hydrateGoal)"){host.recordHabit("water")}
+                Button(L("喝水 \(host.habitCounts(on:host.today)["water"] ?? 0)/\(host.life.hydrateGoal)")){host.recordHabit("water")}
                 FocusButton(host:host,compact:true)
-                Button("随口说"){host.showCommand()}
+                Button(L("随口说")){host.showCommand()}
             }
             HStack {
-                Button((host.silent() ? "查看":"播放")+(day.brief == .morning ? "早报":"晚报")){
+                Button(L((host.silent() ? "查看":"播放")+(day.brief == .morning ? "早报":"晚报"))){
                     if host.silent(){host.showBrief(day.brief)}else{host.playBrief(day.brief)}
                 }
-                Button("安静到早上"){host.quietTonight()}
+                Button(L("安静到早上")){host.quietTonight()}
             }
             Divider()
-            HStack {Button("打开小鲸"){host.open()}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true));Spacer();Button("退出"){NSApp.terminate(nil)}}
+            HStack {Button(L("打开小鲸")){host.open()}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true));Spacer();Button(L("退出")){NSApp.terminate(nil)}}
         }.padding(15).frame(width:330).buttonStyle(WhaleCapsuleButtonStyle())
     }
 }
@@ -963,6 +980,7 @@ struct LifeMenu: View {
 }
 
 struct LifeNoticeSurface: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     let item:RestPresentation
     @ObservedObject var motion:LifeNoticeMotion
@@ -983,6 +1001,7 @@ struct LifeNoticeSurface: View {
 }
 
 struct LifeNoticeView: View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1005,13 +1024,13 @@ struct LifeNoticeView: View {
                 if item.kind != .rest {
                     Button{host.handleNotice(item.kind == .reminder && item.plan == nil ? "delay":"close")}label:{
                         Image(systemName:"xmark.circle.fill").frame(width:22,height:22)
-                    }.buttonStyle(.plain).accessibilityLabel("关闭提醒")
+                    }.buttonStyle(.plain).accessibilityLabel(L("关闭提醒"))
                 }
             }
             Text(item.text).font(.system(size:14)).foregroundStyle(.secondary).lineLimit(2)
             if !item.care.isEmpty {
                 HStack(spacing:6){
-                    Text("记下").font(.system(size:13)).foregroundStyle(.secondary)
+                    Text(L("记下")).font(.system(size:13)).foregroundStyle(.secondary)
                     ForEach(item.care,id:\.self){key in
                         Button((recorded.contains(key) ? "✓":"")+(CareWindow.names[key] ?? key)){
                             guard !recorded.contains(key) else{return}
@@ -1024,42 +1043,42 @@ struct LifeNoticeView: View {
             if item.plan != nil {
                 HStack {
                     if [.morningBrief,.middayBrief,.eveningBrief].contains(item.plan?.item.purpose) {
-                        Button("看要点"){host.showBrief(item.plan?.item.purpose == .eveningBrief ? .evening:.morning);host.handleNotice("close")}
+                        Button(L("看要点")){host.showBrief(item.plan?.item.purpose == .eveningBrief ? .evening:.morning);host.handleNotice("close")}
                     }
                     if item.plan?.item.purpose == .weeklyReflection || item.plan?.item.purpose == .miniDiary {
-                        Button("查看"){
+                        Button(L("查看")){
                             host.healthPanel=item.plan?.item.purpose == .weeklyReflection ? .week:.journal
                             host.open(.health);host.handleNotice("close")
                         }
                     }
-                    Button("完成"){host.handleNotice("done")}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
-                    Button("顺延 10 分钟"){host.handleNotice("snooze")}
+                    Button(L("完成")){host.handleNotice("done")}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
+                    Button(L("顺延 10 分钟")){host.handleNotice("snooze")}
                 }
             } else if item.kind == .rest && item.id.hasPrefix("end-") {
                 HStack {
-                    Button("已休息，继续工作"){host.handleNotice("finish")}.keyboardShortcut(.defaultAction)
-                    Button("也起身活动了"){host.handleNotice("moved")}
+                    Button(L("已休息，继续工作")){host.handleNotice("finish")}.keyboardShortcut(.defaultAction)
+                    Button(L("也起身活动了")){host.handleNotice("moved")}
                 }
             } else if item.kind == .rest {
                 breathing
                 HStack {
                     if !rhythm.quiet {
-                        Button("白噪音"){host.restAudio("noise")}
-                        Button("音乐"){host.restAudio("music")}
+                        Button(L("白噪音")){host.restAudio("noise")}
+                        Button(L("音乐")){host.restAudio("music")}
                     }
-                    Spacer();Button("提前结束"){host.handleNotice("finish")}.keyboardShortcut(.cancelAction)
+                    Spacer();Button(L("提前结束")){host.handleNotice("finish")}.keyboardShortcut(.cancelAction)
                 }
             } else if item.kind == .reminder {
                 HStack {
-                    Button("休息 \(host.settings.restMinutes) 分钟"){host.handleNotice("rest")}
+                    Button(L("休息 \(host.settings.restMinutes) 分钟")){host.handleNotice("rest")}
                         .buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
-                    Button("推迟 5 分钟"){host.handleNotice("delay")}
-                    Button("紧急跳过"){host.handleNotice("skip")}.buttonStyle(.plain)
+                    Button(L("推迟 5 分钟")){host.handleNotice("delay")}
+                    Button(L("紧急跳过")){host.handleNotice("skip")}.buttonStyle(.plain)
                 }
             } else if item.kind != .attention && item.care.isEmpty {
                 HStack {
-                    Button("完成"){host.handleNotice("done")}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
-                    Button("10 分钟后再说"){host.handleNotice("snooze")}
+                    Button(L("完成")){host.handleNotice("done")}.buttonStyle(WhaleCapsuleButtonStyle(prominent:true))
+                    Button(L("10 分钟后再说")){host.handleNotice("snooze")}
                 }
             }
         }

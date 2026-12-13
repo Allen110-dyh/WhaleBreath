@@ -287,6 +287,7 @@ final class DisplayOverlay:NSPanel {
 }
 
 struct YarnPreferences:View {
+    @ObservedObject private var localization=AppLanguageState.shared
     let host:LifeHost
     @ObservedObject var yarn:YarnBreak
     @ObservedObject var preferences:LifePreferencesState
@@ -294,17 +295,17 @@ struct YarnPreferences:View {
         let tide=preferences.life.oceanBreak
         VStack(alignment:.leading,spacing:8){
             HStack{
-                Toggle(tide ? "全屏催休息 · 晴海涨潮":"全屏催休息 · 小猫拆家",isOn:Binding(get:{preferences.life.playful},set:{value in
+                Toggle(L(tide ? "全屏催休息 · 晴海涨潮":"全屏催休息 · 小猫拆家"),isOn:Binding(get:{preferences.life.playful},set:{value in
                     host.editLife{$0.yarnBreaks=value;if value{$0.forceBreaks=false}}
                     if !value{yarn.hide()}
                 }))
                 Spacer()
-                Button(yarn.previewing ? "结束预览":"加速预览 12 秒"){
+                Button(L(yarn.previewing ? "结束预览":"加速预览 12 秒")){
                     if yarn.previewing{yarn.hide()}
                     else{yarn.start(coat:preferences.life.chaseCoat,due:Date().timeIntervalSince1970,limit:12,preview:true,tide:tide)}
                 }.disabled(!yarn.previewing && (yarn.visible || host.mediaProtected || host.voice.active || host.engine.s.restStart != nil))
             }
-            Text((tide ? "海水从屏幕底部升起，鲸和鱼群游过桌面。":"默认先留 6 秒写下一步，再追球。第 1 分钟起增加玩具，第 3 分钟堆满。")+"宽限结束进入休息页。预览只加快场景变化。")
+            Text(L((tide ? "海水从屏幕底部升起，鲸和鱼群游过桌面。":"默认先留 6 秒写下一步，再追球。第 1 分钟起增加玩具，第 3 分钟堆满。")+"宽限结束进入休息页。预览只加快场景变化。"))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
         }
     }
