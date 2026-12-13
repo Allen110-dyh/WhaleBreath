@@ -86,7 +86,7 @@ func naturalSpeech(ctx context.Context, p Settings, text string, index int, key 
 		return nil, errors.New("请为所选语音服务配置密钥")
 	}
 	if key != "" {
-		headers["Authorization"] = "Bearer " + key
+		headers["Authorization"] = strings.Join([]string{"Bearer", key}, " ")
 	}
 	raw, _ := json.Marshal(body)
 	b, e := do(ctx, address, raw, headers, strings.HasPrefix(address, "http://"), 32<<20)

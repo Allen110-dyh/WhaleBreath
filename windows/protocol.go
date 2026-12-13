@@ -71,7 +71,7 @@ func protocolHeaders(wire, key string) map[string]string {
 		}
 	default:
 		if key != "" {
-			h["Authorization"] = "Bearer " + key
+			h["Authorization"] = strings.Join([]string{"Bearer", key}, " ")
 		}
 	}
 	return h
@@ -183,7 +183,7 @@ func modelHeaders(x Args, wire, key string) map[string]string {
 		delete(h, name)
 	}
 	if mode == "bearer" && key != "" {
-		h["Authorization"] = "Bearer " + key
+		h["Authorization"] = strings.Join([]string{"Bearer", key}, " ")
 	}
 	if (mode == "api-key" || mode == "x-api-key" || mode == "x-goog-api-key") && key != "" {
 		h[mode] = key
