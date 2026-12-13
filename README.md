@@ -1,107 +1,167 @@
-# 小鲸换气 · WhaleBreath
+<h1 align="center">小鲸换气 WhaleBreath</h1>
 
-把工作拆成小目标，专注一段时间，去喝水、远眺、伸展，再回来继续。计划与基础提醒可离线使用。每台电脑从独立的本地存档开始，无需登录小鲸。
+<p align="center">
+  <strong>一句话排日程，久坐时提醒你起身。</strong><br>
+  基础功能可离线使用，无需注册。
+</p>
 
-[下载最新版本](https://github.com/Allen110-dyh/WhaleBreath/releases/latest) · [功能截图](#功能截图) · [隐私与数据](PRIVACY.md) · [构建与升级](BUILD.md)
+<p align="center">
+  <a href="https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/WhaleBreath-macOS-arm64.zip"><strong>下载 Mac 版</strong></a>
+  · <a href="https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/WhaleBreath-Setup-x64.exe"><strong>下载 Windows 预览版</strong></a>
+</p>
 
-**今日**　读书分享会还有 7 天。今晚整理读书卡片，明天给照片补上出处。打开「今日」，就能同时看到倒数日、下一步和简报。
+<p align="center">
+  <a href="#安装">安装</a> · <a href="#先试两分钟">上手</a> · <a href="#功能截图">截图</a> · <a href="#课题对话">课题</a> · <a href="#两端功能">对比</a> · <a href="#按需接入-ai">AI</a>
+</p>
 
-[![小鲸换气 Mac 版今日界面，展示三个倒数日、今日聚焦、明天的建议安排和早晚报摘要](docs/screenshots/today.jpeg)](docs/screenshots/today.jpeg)
+<p align="center">
+  <a href="docs/screenshots/today.jpeg"><img src="docs/screenshots/today.jpeg" width="860" alt="今日 · 倒数日、下一项待办、明天的建议安排和早晚报摘要"></a>
+</p>
 
-*图为 macOS 版。日程、天气、资讯和健康记录均为虚构示例。点击截图可查看大图。*
+<p align="center"><sub>macOS 版界面 · 点击截图可查看大图<br>日程、课题、天气、资讯和健康记录均为虚构示例。</sub></p>
 
 ## 安装
 
-| 系统 | 下载与启动 |
-| --- | --- |
-| macOS 14 或更新版本，Apple 芯片 | 下载 [Mac 压缩包](https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/WhaleBreath-macOS-arm64.zip)，解压，把 WhaleBreath.app 拖到「应用程序」，双击打开。也可解压源码后双击 `macos/安装小鲸.command`，自动下载、校验并安装到个人应用程序目录。 |
-| Windows 10 / 11，64 位 x86 处理器，预览版 | 下载 [Windows 安装程序](https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/WhaleBreath-Setup-x64.exe)，双击后自动安装到当前用户目录并启动。以后从开始菜单打开 WhaleBreath。无需安装 Go 或管理员权限。 |
+**Mac**　适用于搭载 Apple 芯片、运行 macOS 14 或更新版本的电脑。解压后，将 `WhaleBreath.app` 拖到「应用程序」，双击打开。
 
-发布包提供 [SHA256SUMS](https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/SHA256SUMS)。Mac 使用本地临时签名，未做 Apple 公证。Windows 没有商业代码签名，首次运行可能触发系统提示。请核对下载来源和校验值，保留系统安全保护。也可以[从源码构建](BUILD.md)。
+**Windows 预览版**　适用于 Windows 10 / 11 x64。双击安装程序即可安装到当前用户目录并启动。之后从开始菜单打开 WhaleBreath，无需安装 Go 或提供管理员权限。
+
+<details>
+<summary>其他安装方式、签名与文件校验</summary>
+
+- Mac 用户也可以下载并解压[源码包](https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/WhaleBreath-source.zip)，双击 `macos/安装小鲸.command`，脚本会下载、校验并安装到个人应用程序目录。
+- Mac 版使用本地临时签名，尚未通过 Apple 公证。Windows 版尚无商业代码签名。首次运行可能出现系统提示，请保留系统安全保护并核对下载来源。
+- [全部版本](https://github.com/Allen110-dyh/WhaleBreath/releases) · [下载 SHA256 校验表](https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/SHA256SUMS) · [从源码构建](BUILD.md)
+
+</details>
 
 ## 先试两分钟
 
-1. 打开应用后开始计时。Mac 在「设置 → 作息提醒」、Windows 在「设置」调整工作和休息时长。两端按本机时间每天 00:00–09:00 静音。
-2. 给自己加一条待办。Mac 可在「计划」输入“明天下午两点整理书架”。Windows 在「待办」输入“整理书架”，时间填 `14:00` 表示下一次下午两点，留空表示未排期。选「每天重复」时只填时分。
-3. 添加一个倒数日，例如“第一次展览”。Mac 在「今日」添加，Windows 在「倒数日」填日期，例如 `2030-05-01`。
-4. 休息提醒出现时，先写下回来的第一步，然后起身走一走。关闭主窗口会保留后台提醒。完全退出请使用菜单栏或系统托盘的退出选项。
+1. **记一件事。** Mac 在「计划」输入“明天下午两点整理读书卡片”。Windows 在「待办」填入事项，时间填 `14:00` 表示下一次下午两点，留空即可先记入未排期清单。
+2. **加一个倒数日。** 试试“读书分享会”。Mac 在「今日 → 倒数日」点「添加」，Windows 在「倒数日」输入日期，例如 `2030-05-01`。
+3. **设好休息间隔。** 打开应用后自动计时。Mac 在「设置 → 作息提醒」、Windows 在「设置」调整时长。提醒出现时，写下回来要做的第一步，再起身走走。
+
+**每天 00:00–09:00 按本机时间静音。** 关闭主窗口后仍会在后台提醒。要完全退出，请使用 Mac 菜单栏或 Windows 系统托盘。
 
 ## 功能截图
 
+<p align="center">
+  <a href="#用一句话改期">改期</a> · <a href="#从早报到晚报">简报</a> · <a href="#把资料变成待办">待办</a> · <a href="#课题对话">课题</a> · <a href="#健康与主题">健康</a> · <a href="#主题全屏催休息">休息</a>
+</p>
+
 ### 用一句话改期
 
-先说“明天下午两点到三点整理分享提纲”，再说“把整理分享提纲改到明天下午四点”。打开三日视图，就能看到这件事已移到 **16:00–17:00**，时长仍为一小时。
+在「随口说」里把分享提纲从下午两点改到四点，再看三日视图。时间变成 **16:00–17:00**，原来的一小时保留了。
 
-| 随口说 · 在原对话中改时间 | 三日视图 · 核对新的时间段 |
-| :--- | :--- |
-| [![对话中的改期结果和撤销按钮](docs/screenshots/assistant.jpeg)](docs/screenshots/assistant.jpeg) | [![三日计划中，整理分享提纲位于中间一天的下午四点到五点](docs/screenshots/three-day.jpeg)](docs/screenshots/three-day.jpeg) |
+<p align="center">
+  <a href="docs/screenshots/assistant.jpeg"><img src="docs/screenshots/assistant.jpeg" width="384" alt="随口说 · 在同一段对话里改期或撤销"></a>
+  <a href="docs/screenshots/three-day.jpeg"><img src="docs/screenshots/three-day.jpeg" width="384" alt="三日视图 · 核对新的时间段和未排期待办"></a>
+</p>
 
 ### 从早报到晚报
 
-下面是同一天的两份简报。**资讯、机构和来源均为演示数据。** 早报列出 10 点的照片筛选任务和当天的阅读重点。晚报汇总了已完成的 3 项安排、4 杯水和 30 分钟活动，还能把没做完的事顺延到明天。
+**早报**列出上午十点的照片筛选任务、阅读重点和三条示例资讯。**晚报**回顾当天完成的 3 项安排、4 杯水和 30 分钟活动，提醒你明天还书、核对照片说明。
 
-| 早报 · 今日重点与三条示例资讯 | 晚报 · 完成回顾与明日安排 |
-| :--- | :--- |
-| [![早报里的观察照片任务、论文阅读计划、鸟鸣识别、小额资助和老地图工具示例](docs/screenshots/morning.jpeg)](docs/screenshots/morning.jpeg) | [![晚报显示今日完成情况、喝水和活动记录，以及明天还书和核对照片说明的安排](docs/screenshots/evening.jpeg)](docs/screenshots/evening.jpeg) |
+<p align="center">
+  <a href="docs/screenshots/morning.jpeg"><img src="docs/screenshots/morning.jpeg" width="384" alt="早报 · 今日重点、倒数日与示例资讯"></a>
+  <a href="docs/screenshots/evening.jpeg"><img src="docs/screenshots/evening.jpeg" width="384" alt="晚报 · 完成回顾、饮水、运动和明日安排"></a>
+</p>
 
 ### 把资料变成待办
 
-看到早报里的“城市老地图对照工具”，点「加入阅读待办」，它就会出现在「计划 → 待办 → 未排期」。
+在早报的「城市老地图对照工具」下点「加入阅读待办」，稍后就能在「计划 → 待办 → 未排期」找到它。
 
-| 阅读待办 · 稍后再读 | 科研档案 · 分阶段推进 |
-| :--- | :--- |
-| [![未排期清单新增一项关于城市老地图对照工具的阅读待办](docs/screenshots/reading-task.jpeg)](docs/screenshots/reading-task.jpeg) | [![城市里的自然观察课题，展示三个研究阶段、已完成的工作和下一步](docs/screenshots/projects.jpeg)](docs/screenshots/projects.jpeg) |
+<p align="center">
+  <a href="docs/screenshots/reading-task.jpeg"><img src="docs/screenshots/reading-task.jpeg" width="384" alt="未排期清单 · 从早报加入的阅读任务"></a>
+  <a href="docs/screenshots/projects.jpeg"><img src="docs/screenshots/projects.jpeg" width="384" alt="科研档案 · 按阶段查看研究目标和下一步"></a>
+</p>
 
 ### 课题对话
 
-[![建课题、记录进展并设定三个阶段目标](docs/screenshots/research-conversation.jpeg)](docs/screenshots/research-conversation.jpeg)
+<p align="center">
+  <a href="docs/screenshots/research-conversation.jpeg"><img src="docs/screenshots/research-conversation.jpeg" width="860" alt="建课题、记录当前进展、按日期拆分三个研究目标"></a>
+</p>
 
-[![补充导师反馈和下一步，追问上次做到哪里](docs/screenshots/research-recap.jpeg)](docs/screenshots/research-recap.jpeg)
+<p align="center">
+  <a href="docs/screenshots/research-recap.jpeg"><img src="docs/screenshots/research-recap.jpeg" width="860" alt="补充导师反馈、卡点和下一步，追问上次做到哪里"></a>
+</p>
 
-### 看进度，选陪伴方式
+### 健康与主题
 
-| 健康与成长 · 查看五维雷达和今日习惯 | 通用与外观 · 选择主题和桌面伙伴 |
-| :--- | :--- |
-| [![本周科研、体能、自护、休息与阅读五维进度，以及喝水、远眺和拉伸记录](docs/screenshots/health.jpeg)](docs/screenshots/health.jpeg) | [![六套主题与桌面小猫的出现时机、大小和互动声音选项](docs/screenshots/themes.jpeg)](docs/screenshots/themes.jpeg) |
+用五维雷达查看本周习惯，在「设置 → 通用与外观」选择陪伴你的猫咪或晴海主题。
+
+<p align="center">
+  <a href="docs/screenshots/health.jpeg"><img src="docs/screenshots/health.jpeg" width="384" alt="健康与成长 · 科研、体能、自护、休息和阅读的周进度"></a>
+  <a href="docs/screenshots/themes.jpeg"><img src="docs/screenshots/themes.jpeg" width="384" alt="通用与外观 · 六个主题、桌面小猫和互动声音"></a>
+</p>
 
 ### 主题全屏催休息
 
-Mac 在「设置 → 作息提醒」、Windows 在「设置」点「加速预览 12 秒」。预览压缩玩具增加的时间，不改变小猫的跑动速度，不会新增日程或计算休息次数。动画不接管鼠标，不会对电脑中的文件做任何改动。
+小猫追球，或是海水带着鲸群漫上桌面。动画覆盖整个显示器，鼠标可以点穿。缩小主窗口，依然能看到提醒。
 
-以下是应用动画叠加在示例桌面上的两个画面。实际提醒会覆盖整个显示器，缩小主窗口后也能看到。
+<p align="center">
+  <a href="docs/screenshots/cat-break.jpeg"><img src="docs/screenshots/cat-break.jpeg" width="384" alt="小猫拆家 · 松针追逐毛线球，玩具逐渐铺满桌面"></a>
+  <a href="docs/screenshots/ocean-break.jpeg"><img src="docs/screenshots/ocean-break.jpeg" width="384" alt="晴海涨潮 · 海水、气泡、鱼群和鲸"></a>
+</p>
 
-| 小猫拆家 · 追球和散落的玩具 | 晴海涨潮 · 海水与鲸群 |
-| :--- | :--- |
-| [![狸花猫松针在毛线球、小鱼和星星之间追球](docs/screenshots/cat-break.jpeg)](docs/screenshots/cat-break.jpeg) | [![从屏幕底部升起的蓝色海浪、气泡、鱼群和两只鲸](docs/screenshots/ocean-break.jpeg)](docs/screenshots/ocean-break.jpeg) |
+Mac 在「设置 → 作息提醒」、Windows 在「设置」点 **「加速预览 12 秒」**。预览会加快场景变化，不改变小猫的跑动速度，也不计入休息记录。
 
-使用默认的 10 分钟宽限时，前 6 秒先写下下一步。从第 6 秒到第 1 分钟，小猫只追一个球。第 1 至 3 分钟，毛线球、小鱼和星星逐渐增加到 54 件，之后保持这个上限。如果一直操作到第 10 分钟，就会进入休息页。缩短宽限后各阶段相应缩短。可以马上开始休息、推迟或明确选择紧急跳过。推迟不会延长本轮的最终期限。持续操作到宽限结束会进入休息计时。
+<details>
+<summary>展开查看提醒节奏、推迟和关闭方式</summary>
 
-- Mac 覆盖每块显示器的完整边界。五个猫主题保留各自的小猫，按屏幕刷新时刻绘制跑动和伸爪姿势。切到「鲸娘 · 晴海」会看到海水、气泡、鱼群和鲸，独立于桌面猫的设置。隐藏小猫、让它睡觉或遇到受保护的会议、播放和离席状态时不拆家。打开系统「减少动态效果」可改为静态猫和逐步出现的玩具。可调整 1 至 10 分钟宽限。既有「直接进入呼吸休息页」偏好优先。
-- Windows 预览版使用橘白猫，跑动和拍球共 88 个姿势，在枚举到的各块显示器上显示。按键鼠闲置时间与前台全屏窗口避让，固定宽限 10 分钟。没有 Mac 版的会议和视频语义识别。
-- 不喜欢遮挡时，关闭设置中的全屏催休息开关即可保留普通提醒。
+默认宽限 10 分钟。持续操作电脑时，提醒会逐步增强。
+
+| 提醒后 | 小猫的动作 |
+| --- | --- |
+| 前 6 秒 | 留时间写下回来要做的第一步 |
+| 6 秒至 1 分钟 | 小猫追着一个球跑 |
+| 1 至 3 分钟 | 毛线球、小鱼和星星逐渐增加到 54 件 |
+| 3 至 10 分钟 | 玩具保持上限，继续提醒 |
+| 满 10 分钟 | 自动进入休息计时 |
+
+可以立即休息、推迟或紧急跳过。推迟不延长本轮宽限。想保留普通提醒时，关闭全屏催休息即可。
+
+- **Mac** 可设置 1–10 分钟宽限，短宽限会相应压缩各阶段。猫主题下，隐藏小猫或让它睡觉会暂停追球。晴海主题独立于桌面猫设置。受保护的会议、播放或离席期间会暂缓动画。系统开启「减少动态效果」后，猫保持静止，玩具仍会逐步出现。原先选择直接休息的用户会保留该偏好。
+- **Windows** 固定宽限 10 分钟，使用橘白猫，奔跑和拍球共 88 个姿势。根据键鼠闲置和前台全屏窗口避让，暂不支持 Mac 版的会议与视频识别。
+
+</details>
 
 ## 两端功能
 
-| 功能 | Mac | Windows 预览版 |
+| 功能 | macOS | Windows 预览版 |
 | --- | --- | --- |
-| 计时、离席识别、休息和喝水提醒 | 支持，含前台情境判断 | 支持，依据系统键鼠闲置时间，默认工作 50 分钟、休息 5 分钟 |
-| 计划、目标、倒数日 | 课题、逐条目标、三日和周视图、撤销 | 今日清单、每日重复、目标按日期排序、倒数日和单步撤销 |
-| AI | 多服务商、模型选择、对话规划、资料检索、按需播报 | OpenAI 和 DeepSeek，手动提问与批量待办预览 |
-| 语音、桌面宠物、雷达图、日历联动、新闻和健康导入 | 支持相关模块，部分需要授权或独立运行环境 | 支持追球提醒和可选系统提示音，其他模块尚未移植 |
-| 快捷键 | 默认 ⌥⇧空格录音，⌥空格打开指令条，可在声音设置调整 | Ctrl + Shift + K 打开今日，若被占用可从托盘打开 |
+| 工作与休息 | 计时、前台情境、离席识别 | 键鼠闲置识别，默认工作 50 分钟、休息 5 分钟 |
+| 计划与倒数日 | 课题、阶段目标、三日和周视图、撤销 | 今日清单、每日重复、日期排序、单步撤销 |
+| AI 助手 | 多服务商、对话规划、资料检索、按需播报 | OpenAI、DeepSeek、提问与批量待办预览 |
+| 陪伴与提醒 | 桌面宠物、追球、涨潮、语音 | 追球提醒、可选系统提示音 |
+| 记录与联动 | 五维雷达、日历、新闻、健康导入 | 暂未提供 |
+| 默认快捷键 | `⌥ ⇧ 空格` 录音，`⌥ 空格` 打开指令条 | `Ctrl + Shift + K` 打开今日 |
 
-Mac 公开版使用项目自绘的小鲸和猫咪，未分发第三方角色图、合成试听文件或语音模型。Windows 使用独立的原生 Win32 界面，首次发布仍需更多真机反馈。两端没有自动跨设备同步。
+Mac 可在「设置 → 声音与播报」换键。Windows 快捷键被占用时，可从托盘打开应用。
+
+两端分别保存本地数据，暂不自动同步。Mac 版使用项目自绘的小鲸和猫咪，不附带第三方角色图、试听文件或语音模型。部分功能需另行授权或安装运行环境。Windows 版使用原生 Win32 界面，仍需更多真机反馈。
 
 ## 按需接入 AI
 
-**不使用 AI 可以跳过本节。** 费用由自己的服务商账户承担。不要在聊天、截图、问题反馈或仓库里粘贴密钥。
+基础计划和休息提醒无需密钥。云端 AI 费用由自己的服务商账户承担。**请勿在聊天、截图、反馈或仓库中粘贴密钥。**
 
-- **Mac**　打开「今日 → 选择模型」或设置中的连接选项，选择服务商，输入自己的密钥，读取模型列表并选中可用的对话模型。需要语音时到「设置 → 声音与播报」配置，首次录音再按需授权。离线语音资源见[可选配置](BUILD.md)。新闻采集和前台使用历史默认关闭。
-- **Windows**　「设置」中选择服务商，输入密钥，点「读取模型」，从返回列表选支持聊天的模型，再点「保存模型」。在「AI 助手」输入“明天九点整理照片，十点散步，帮我加入待办”。核对预览后点「将预览加入计划」。不再使用时点「移除本机密钥」。
-- **排查连接**　先确认网络、账号额度、服务商和模型权限。切换服务商时使用对应的密钥。不要把私人信息发给不信任的服务。
+**Mac**
+
+1. 在「今日 → 选择模型」选服务商，输入自己的密钥，读取模型列表并选中可用的对话模型。
+2. 需要语音时，在「设置 → 声音与播报」配置。首次录音再授权麦克风。[离线语音配置](BUILD.md#可选普通话运行环境)
+3. 新闻采集和前台使用历史默认关闭，可按需开启。
+
+**Windows**
+
+1. 在「设置」选择服务商，输入密钥，点「读取模型」。选中支持聊天的模型，再点「保存模型」。
+2. 在「AI 助手」输入“明天九点整理照片，十点散步，帮我加入待办”。核对预览后点「将预览加入计划」。
+3. 停用服务时，可点「移除本机密钥」。
+
+连接失败时，先检查网络、账户额度、服务商和模型权限。切换服务商时需使用对应的密钥。
 
 ## 更新与反馈
 
-退出旧版，下载同平台新版。Mac 只替换应用，Windows 再运行新安装包。保留个人数据目录即可沿用原来的设置和计划。需要回退前先自行备份个人数据，旧版未必兼容新版数据格式。
+- **升级**　退出旧版，再下载同平台新版。Mac 只替换应用，Windows 重新运行安装程序。保留个人数据目录可沿用设置和计划。回退前请备份数据，旧版可能不兼容新版格式。
+- **反馈**　[提交问题或建议](https://github.com/Allen110-dyh/WhaleBreath/issues)。请提供系统版本、软件版本和能复现问题的虚构示例，先移除私人信息。
 
-欢迎提交问题和改进。请只提供系统版本、软件版本、无私人内容的复现步骤和虚构例子。原始代码采用 [MIT](LICENSE)，第三方资源沿用[上游许可](macos/Resources/ThirdParty/NOTICE.md)及[猫咪音效许可](macos/Resources/CatSounds/SOURCE.txt)。
+[隐私与数据](PRIVACY.md) · [构建与升级](BUILD.md) · [MIT 许可](LICENSE) · [第三方资源](macos/Resources/ThirdParty/NOTICE.md) · [猫咪音效](macos/Resources/CatSounds/SOURCE.txt)
