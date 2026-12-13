@@ -40,7 +40,7 @@ function landscape(i){
  return `<svg viewBox="0 0 1100 192" class=land preserveAspectRatio="none"><circle cx="749" cy="65" r="36" fill="#fffbdb"/>${i===1?tree:stars}${waves}${i===2?'<ellipse cx="749" cy="65" rx="65" ry="10" fill="none" stroke="white" stroke-width="3" transform="rotate(-14 749 65)"/>':''}</svg>`
 }
 function sidebar(){
- return `<div class=brand><i class=logo></i><span>鲸井有条</span></div>`+nav.map((n,i)=>btn('tab:'+i,ico(n)+'<span>'+n+'</span>','nav '+(i===tab?'on':''),n)).join('')+`<div class=foot><p class=sub>主题 · ${cats[p().theme]} · ${themes[p().theme]}</p><div class=row style="margin-top:12px;gap:7px">${cats.map((n,i)=>`<button class="dot ${p().theme===i?'sel':''}" style="--c:${team[i]}" data-a="theme:${i}" title="${n}" aria-label="${n}"></button>`).join('')}</div></div>`
+ return `<div class=brand><i class=logo></i><span>鲸鲸有条</span></div>`+nav.map((n,i)=>btn('tab:'+i,ico(n)+'<span>'+n+'</span>','nav '+(i===tab?'on':''),n)).join('')+`<div class=foot><p class=sub>主题 · ${cats[p().theme]} · ${themes[p().theme]}</p><div class=row style="margin-top:12px;gap:7px">${cats.map((n,i)=>`<button class="dot ${p().theme===i?'sel':''}" style="--c:${team[i]}" data-a="theme:${i}" title="${n}" aria-label="${n}"></button>`).join('')}</div></div>`
 }
 function render(keep=true){
  const main=$('#view'),y=keep?main.scrollTop:0,grid=$('.daygrid'),top=keep&&grid?grid.scrollTop:null

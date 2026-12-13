@@ -3,12 +3,12 @@
 <plist version="1.0"><dict>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIdentifier</key><string>org.whalebreath.desktop</string>
-<key>CFBundleName</key><string>鲸井有条</string>
-<key>CFBundleDisplayName</key><string>鲸井有条</string>
+<key>CFBundleName</key><string>鲸鲸有条</string>
+<key>CFBundleDisplayName</key><string>鲸鲸有条</string>
 <key>CFBundleExecutable</key><string>WhaleBreath</string>
 <key>CFBundleIconFile</key><string>WhaleCompanion</string>
-<key>CFBundleShortVersionString</key><string>2.26.0</string>
-<key>CFBundleVersion</key><string>65</string>
+<key>CFBundleShortVersionString</key><string>2.26.1</string>
+<key>CFBundleVersion</key><string>66</string>
 <key>LSUIElement</key><false/>
 <key>NSAppleEventsUsageDescription</key><string>在你开启音乐功能后，小鲸可控制 Apple 音乐的播放和暂停，陪你完成休息。</string>
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>

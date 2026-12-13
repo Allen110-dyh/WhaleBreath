@@ -100,7 +100,7 @@ func installShortcut(dest string) error {
 		return e
 	}
 	defer file.invoke(2)
-	path := filepath.Join(dir, "鲸井有条.lnk")
+	path := filepath.Join(dir, "鲸鲸有条.lnk")
 	ensureOwned := func(p string) error {
 		n := w(p)
 		defer runtime.KeepAlive(n)
@@ -133,9 +133,13 @@ func installShortcut(dest string) error {
 			return e
 		}
 	}
-	old := filepath.Join(dir, "WhaleBreath.lnk")
-	if _, err := os.Lstat(old); err == nil && ensureOwned(old) == nil {
-		_ = os.Remove(old)
+	for _, name := range []string{"WhaleBreath.lnk", "鲸井有条.lnk", "小鲸换气.lnk"} {
+		old := filepath.Join(dir, name)
+		if _, err := os.Lstat(old); err == nil && ensureOwned(old) == nil {
+			if err := os.Remove(old); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

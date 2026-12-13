@@ -21,7 +21,7 @@ func loadIcon() uintptr {
 func foreground() (uintptr, string) {
 	h := call("GetForegroundWindow")
 	if h == 0 || h == popup || h == mainWindow {
-		return h, "鲸井有条"
+		return h, "鲸鲸有条"
 	}
 	var pid uint32
 	call("GetWindowThreadProcessId", h, ptr(&pid))

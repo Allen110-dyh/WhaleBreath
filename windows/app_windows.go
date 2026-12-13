@@ -714,7 +714,7 @@ func main() {
 	if !testMode {
 		mx, e := windows.CreateMutex(nil, false, w("Local\\WhaleBreath.Desktop"))
 		if e == windows.ERROR_ALREADY_EXISTS {
-			if other := call("FindWindowW", ptr(cls), ptr(w("鲸井有条"))); other != 0 {
+			if other := call("FindWindowW", ptr(cls), 0); other != 0 {
 				call("ShowWindow", other, 9)
 				call("SetForegroundWindow", other)
 			}
@@ -767,7 +767,7 @@ func main() {
 	if testMode {
 		class = "WhaleBreath.Test"
 	}
-	mainWindow = create(0, class, "鲸井有条", 0x2cf0000, 0, 12, 14, width, height, 0)
+	mainWindow = create(0, class, "鲸鲸有条", 0x2cf0000, 0, 12, 14, width, height, 0)
 	rounded, material := int32(2), int32(2)
 	dwm := syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 	dwm.Call(mainWindow, 33, ptr(&rounded), 4)

@@ -79,9 +79,9 @@ func openRestViews(testing bool) {
  h1{font-size:34px;font-weight:550;margin:10px}p{color:#d2e5ed;margin:14px}.circle{margin:40px auto;width:170px;height:170px;border-radius:50%%;display:grid;place-items:center;background:radial-gradient(circle,#79cecf38,#8be6f315);border:1px solid #b7f6ff42;box-shadow:0 0 90px #5bb5d91c;animation:breathe 9s ease-in-out infinite;color:%s;font-size:24px}
  @keyframes breathe{45%%{transform:scale(1.22)}}button{border:1px solid #ddf5ff32;background:#f0fbff18;color:inherit;border-radius:22px;padding:10px 22px;font:inherit;margin:8px;cursor:pointer}button:hover{background:#f0fbff2e}
  small{color:#a7c0cc}.actions{margin-top:28px}@media(prefers-reduced-motion:reduce){.circle{animation:none}}
- </style><main><small>鲸井有条 · 休息一下</small><h1>给自己留一点空隙</h1><p>先写下回来后的第一步，再离开屏幕活动一下。</p><div class=circle id=remaining></div><p id=care></p><div class=actions><button onclick="chrome.webview.postMessage('skip')">紧急跳过并记录</button><button onclick="chrome.webview.postMessage('hide')">保留休息计时</button></div><small>呼吸保持自然，放松肩颈，看看远处。</small></main><script>document.querySelector('#care').textContent=%s;function update(n){document.querySelector('#remaining').textContent=Math.floor(n/60)+':'+String(n%%60).padStart(2,'0')}</script>`, c[0], bg, c[1], instruction)
+ </style><main><small>鲸鲸有条 · 休息一下</small><h1>给自己留一点空隙</h1><p>先写下回来后的第一步，再离开屏幕活动一下。</p><div class=circle id=remaining></div><p id=care></p><div class=actions><button onclick="chrome.webview.postMessage('skip')">紧急跳过并记录</button><button onclick="chrome.webview.postMessage('hide')">保留休息计时</button></div><small>呼吸保持自然，放松肩颈，看看远处。</small></main><script>document.querySelector('#care').textContent=%s;function update(n){document.querySelector('#remaining').textContent=Math.floor(n/60)+':'+String(n%%60).padStart(2,'0')}</script>`, c[0], bg, c[1], instruction)
 	for _, bounds := range displays() {
-		h := create(0, "WhaleBreath.Rest", "鲸井有条 · 休息", 0x90000000, 0x88, 0, 0, 10, 10, 0)
+		h := create(0, "WhaleBreath.Rest", "鲸鲸有条 · 休息", 0x90000000, 0x88, 0, 0, 10, 10, 0)
 		if h == 0 {
 			continue
 		}

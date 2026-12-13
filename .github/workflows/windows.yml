@@ -62,7 +62,7 @@ jobs:
           '{"Work":47,"Entries":[{"Kind":"待办","Title":"SampleMigration"}]}' | Set-Content $legacy -Encoding utf8NoBOM
           $before=(Get-FileHash $legacy).Hash
           $target=Join-Path $env:LOCALAPPDATA 'Programs\WhaleBreath\WhaleBreath.exe'
-          $link=Join-Path ([Environment]::GetFolderPath('Programs')) '鲸井有条.lnk'
+          $link=Join-Path ([Environment]::GetFolderPath('Programs')) '鲸鲸有条.lnk'
           $doc=Join-Path $data 'workspace-v3.json'
           # The floating pet is also a top-level window. Bind to the main window by class, title and PID.
           Add-Type -TypeDefinition @'
@@ -75,14 +75,18 @@ jobs:
               [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
               [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr h);
               public static bool Ready(uint pid) {
-                  var h=FindWindow("WhaleBreath.Main","鲸井有条");
+                  var h=FindWindow("WhaleBreath.Main","鲸鲸有条");
                   uint owner;
                   return h!=IntPtr.Zero && GetWindowThreadProcessId(h,out owner)!=0 && owner==pid && IsWindowVisible(h) && !IsHungAppWindow(h);
               }
           }
           '@
           function Get-WhaleProcess { Get-Process WhaleBreath -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target } }
+          $oldLink=Join-Path ([Environment]::GetFolderPath('Programs')) '鲸井有条.lnk'
           foreach ($launch in @('.\WhaleBreath-Setup-x64.exe',$link,'.\WhaleBreath-Setup-x64.exe')) {
+            if ($launch -eq '.\WhaleBreath-Setup-x64.exe' -and (Test-Path $target)) {
+              Copy-Item -LiteralPath $link -Destination $oldLink
+            }
             $started=Start-Process $launch -PassThru
             try {
               for ($i=0; $i -lt 45; $i++) {
@@ -99,6 +103,7 @@ jobs:
               $db=Get-Content $doc -Raw | ConvertFrom-Json
               if ($db.tasks[0].title -ne 'SampleMigration' -or $db.prefs.work -ne 47) {throw 'Migration failed'}
               if (!(Test-Path -LiteralPath $link)) { throw 'Missing Start Menu shortcut' }
+              if ($launch -eq '.\WhaleBreath-Setup-x64.exe' -and (Test-Path -LiteralPath $oldLink)) { throw 'Old branded shortcut was not migrated' }
               if ($launch -ne $link -and (!$started.WaitForExit(5000) -or $started.ExitCode)) {throw 'Installer did not finish'}
               Write-Host "PASS $launch : responsive window, plan and preferences"
             } finally {

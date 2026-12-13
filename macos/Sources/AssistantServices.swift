@@ -104,7 +104,7 @@ struct WhaleKeychain: AssistantSecrets, Sendable {
         let change=[kSecValueData as String:Data(key.utf8)]
         var status=SecItemUpdate(lookup as CFDictionary,change as CFDictionary)
         if status==errSecItemNotFound {
-            let add=lookup.merging(change){_,new in new}.merging([kSecAttrLabel as String:"鲸井有条 · 个人 "+label+" API"]){_,new in new}
+            let add=lookup.merging(change){_,new in new}.merging([kSecAttrLabel as String:"鲸鲸有条 · 个人 "+label+" API"]){_,new in new}
             status=SecItemAdd(add as CFDictionary,nil)
             if status==errSecDuplicateItem {status=SecItemUpdate(lookup as CFDictionary,change as CFDictionary)}
         }

@@ -118,7 +118,7 @@ struct LifeWorkspace: View {
             HStack(spacing:9) {
                 Image(nsImage:CompanionMark.sidebar).resizable().interpolation(.high)
                     .frame(width:31,height:31).accessibilityHidden(true)
-                Text("鲸井有条")
+                Text("鲸鲸有条")
             }.font(.system(size:17,weight:.semibold))
                 .frame(height:36).padding(.leading,11).padding(.top,8).padding(.bottom,12)
             ForEach(LifeSection.allCases) { section in
@@ -920,7 +920,7 @@ struct LifeMenu: View {
         let day=host.overview(at:Date())
         return VStack(alignment:.leading,spacing:12) {
             HStack {
-                Text("鲸井有条").font(.headline)
+                Text("鲸鲸有条").font(.headline)
                 Spacer()
                 if host.silent(){Label("静音中",systemImage:"speaker.slash").font(.callout).foregroundStyle(.secondary)}
             }
