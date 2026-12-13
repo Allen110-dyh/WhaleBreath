@@ -114,6 +114,18 @@ func parseWorkouts(r io.Reader, ext string) ([]Training, error) {
 	return out, nil
 }
 func readFile(kind, path string) (any, error) {
+	if kind == "catalog" {
+		file, e := os.Open(path)
+		if e != nil {
+			return nil, e
+		}
+		defer file.Close()
+		b, e := io.ReadAll(io.LimitReader(file, 12<<20+1))
+		if e != nil {
+			return nil, e
+		}
+		return importedModels(b)
+	}
 	if kind == "folder" {
 		rows := []Article{}
 		files, e := os.ReadDir(path)

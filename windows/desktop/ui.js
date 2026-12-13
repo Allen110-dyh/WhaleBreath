@@ -94,13 +94,13 @@ let calendarAxis
 function calendarView(){
  let month=mode===3,ds=mode===2?monday(anchor):month?monday(anchor.slice(0,7)+'-01'):anchor
  const dates=Array.from({length:month?42:mode===2?7:3},(_,i)=>shift(ds,i))
- let head=`<div class=bar><div class=row>${btn('move:-1','‹')}<b>${month?anchor.slice(0,7):ds+' 至 '+dates.at(-1).slice(5)}</b>${btn('move:1','›')}${bare('today','今天')}</div><div class=row>${month?'':btn('fold','折叠时段')+btn('usage:'+anchor,'活动明细')}${btn('ics','日历同步')}</div></div>`
+ let head=`<div class=bar><div class=row>${btn('move:-1','‹')}<b>${month?anchor.slice(0,7):ds+' 至 '+dates.at(-1).slice(5)}</b>${btn('move:1','›')}${bare('today','今天')}</div><div class=row>${month?'':btn('compactHours',p().compactHours?'舒展视图':'紧凑视图')+btn('fold','折叠时段')+btn('usage:'+anchor,'活动明细')}${btn('ics','日历同步')}</div></div>`
  if(month)return head+`<div class=month>${Array.from('一二三四五六日',s=>'<span>周'+s+'</span>').join('')}${dates.map(d=>{let tasks=on(db,d);return btn('day:'+d,'<b>'+Number(d.slice(-2))+'</b>'+tasks.slice(0,2).map(t=>`<small>${esc(t.time)} ${esc(t.title)}</small>`).join('')+(tasks.length>2?'<small>另有 '+(tasks.length-2)+' 项</small>':''),d===today()?'current':d.slice(0,7)===anchor.slice(0,7)?'':'out')}).join('')}</div>`
- let axis=calendarAxis=Whale.axis(db,dates)
- const y=m=>axis.y(m)*(mode===1?1.36:1.12)
+ let axis=calendarAxis=Whale.axis(db,dates,p().compactHours?50:mode===2?92:112)
+ const y=axis.y
  const overlay=p().activity?p().overlay:'仅计划'
  const ruler=Array.from({length:24},(_,i)=>axis.gaps.some(([s,e])=>s<=i*60&&i*60<e)?'':`<div class=hour style="top:${y(i*60)}px">HH${i}HH</div>`).join('')
- const gaps=axis.gaps.map(([s,e])=>`<div class=gap style="top:${y(s)}px;height:${y(e)-y(s)}px">折叠</div>`).join('')
+ const gaps=axis.gaps.map(([s,e])=>`<button class=gap data-a="unfold:${s}:${e}" style="top:${y(s)}px;height:${y(e)-y(s)}px" title="展开 ${hh(s)}–${hh(e)}">${hh(s)}–${hh(e)} · 已折叠</button>`).join('')
  let lanes=dates.map(d=>{
   let blocks=ranges(db,d).filter(([a,b,t])=>t.time)
   let used=overlay==='仅计划'?'':Whale.spans(db.usage,d).map(s=>`<button class=spent data-a="usage:${d}" title="${esc(s.category)} · ${hh(s.start)}–${hh(s.end)}" style="--c:${colors[categoryIndex(s.category)]};top:${y(s.start)}px;height:${Math.max(2,y(s.end)-y(s.start))}px">${s.end-s.start>=18?esc(s.category):''}</button>`).join('')
@@ -124,7 +124,7 @@ function research(){
  projectID=active.id
  const list=db.projects.map(x=>btn('choose:'+x.id,esc(x.title)+(x.archived?' · 已归档':''),x.id===projectID?'primary':'')).join('')
  return `<div class="row wrap">${list}</div>`+card(esc(active.title),
- `<div class=hint>${esc([active.stage,active.from,active.to,active.notes].filter(Boolean).join(' · '))}</div><h3 style="margin-top:16px">研究目标</h3>${Whale.goalLines(active.goals).map((t,i)=>`<div class=planline><span class=pill>${i+1}</span>${esc(t)}</div>`).join('')}
+ `<div class=hint>${esc([active.stage,active.from,active.to,active.notes].filter(Boolean).join(' · '))}</div><h3 style="margin-top:16px">研究目标</h3>${Whale.goalRows(active.goals).map(t=>`<div class=planline><span class=pill>${esc(t.timing||'待定')}</span><span>${esc(t.body)}</span></div>`).join('')}
  <div class="row wrap">${btn('editFor:'+active.id,'添加课题事项')}${btn('track','追踪资料')}${btn('digest','科研日报')}</div>`,btn('project:'+active.id,'编辑课题'),'书')+
  card('进展与反馈',`<div class="row wrap">${select('noteKind',['进展','阶段','目标','导师反馈','待解决','下一步'],'进展') }<input id=note class=grow placeholder="给这个课题补一笔">${primary('researchNote','记录')}</div>`+
  (active.records||[]).map(x=>row('<small>'+x.date+' · '+esc(x.kind)+'</small><p>'+esc(x.text)+'</p>',bare('toTask:'+x.id,'转待办')+bare('resolved:'+x.id,x.closed?'已处理':'处理')+bare('deleteNote:'+x.id,ico('叉'),'移除'))).join(''),'','笔')+
@@ -169,7 +169,7 @@ function wellness(){
 }
 
 const providers=['OpenAI','DeepSeek','Anthropic','Gemini','OpenRouter','硅基流动','Ollama','自定义']
-const voices=['系统默认','女声一 · 平和','女声二 · 明亮','女声三 · 舒缓','男声一 · 沉稳','男声二 · 清晰','男声三 · 低沉']
+const voices=['系统默认',...MacContract.voices.map(x=>x.title)]
 function options(){
  let h=seg('set',settingsPages,settings)
  switch(settings){
@@ -217,7 +217,7 @@ function drawChat(){
 function updateTime(){
  if($('[data-a=rest]'))$('[data-a=rest]').textContent=live.remaining>0?'提前结束':'现在休息'
  if($('#mode'))$('#mode').textContent=(live.mode||'观察中')+' ⌄'
- if($('#worktime'))$('#worktime').textContent=live.remaining>0?'休息 '+Math.ceil(live.remaining/60)+' 分钟':Math.floor(live.active/60)+' / '+p().work+' 分钟'
- if($('#workbar'))$('#workbar').style.width=Math.min(100,live.active/60/p().work*100)+'%'
+ if($('#worktime'))$('#worktime').textContent=live.remaining>0?'休息 '+Math.ceil(live.remaining/60)+' 分钟':Math.floor(live.active/60)+' / '+(live.cycle||p().work)+' 分钟'
+ if($('#workbar'))$('#workbar').style.width=Math.min(100,live.active/60/(live.cycle||p().work)*100)+'%'
  if($('#focusText'))$('#focusText').textContent=db.focus?(db.focus.rest?'间隔 ':'专注 ')+Math.max(0,Math.ceil((db.focus.end-Date.now())/60000))+' 分 · 结束':'开始专注'
 }

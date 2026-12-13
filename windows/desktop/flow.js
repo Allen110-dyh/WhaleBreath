@@ -20,20 +20,21 @@ function save(){
  persist.catch(e=>toast('未保存 · '+e.message))
  return persist
 }
-const fields=['tasks','projects','dates','logs','notes','library','prefs','newsRead','patterns','autoHistory']
+const fields=['habitMemory','learnedProfile','durationSamples','taskMinutes','memory','routines','nudges','briefHistory','interests','tasks','projects','dates','logs','notes','library','prefs','newsRead','patterns','autoHistory']
 function change(label,mutate){
  const before=Object.fromEntries(fields.map(k=>[k,JSON.stringify(db[k])]))
  try{mutate()}catch(e){for(let k of fields)db[k]=JSON.parse(before[k]);throw e}
  let diff={}
  for(let k of fields)if(before[k]!==JSON.stringify(db[k]))diff[k]=before[k]
  if(!Object.keys(diff).length)return
- stack.push({label,diff});if(stack.length>24)stack.shift();redo=[]
- save();render();toast(label,true)
+ const entry={id:uid(),label,diff,after:Object.fromEntries(Object.keys(diff).map(k=>[k,JSON.stringify(db[k])]))};stack.push(entry);if(stack.length>24)stack.shift();redo=[]
+ save();render();toast(label,true);return entry
 }
 function roll(a,b){
  const item=a.pop();if(!item)return toast('没有可回退的操作')
  const inverse={};for(let [k,v] of Object.entries(item.diff)){inverse[k]=JSON.stringify(db[k]);db[k]=JSON.parse(v)}
- b.push({label:item.label,diff:inverse});save();render();toast((b===redo?'已撤销 · ':'已重做 · ')+item.label)
+ b.push({id:item.id,label:item.label,diff:inverse,after:item.diff});
+ for(const thread of db.chats){for(const msg of thread.messages)if(msg.undoID===item.id)msg.reversed=b===redo;if(b===redo){thread.agentTurns=[];thread.context=(thread.context||[]).filter(id=>db.tasks.some(t=>t.id===id))}}save();render();toast((b===redo?'已撤销 · ':'已重做 · ')+item.label)
 }
 function closeDialog(){const dlg=$('#dialog');if(dlg.open)dlg.close();dlg.innerHTML='';formHandler=null}
 function dialog(title,body,ok,submit,more=''){
@@ -58,7 +59,7 @@ document.addEventListener('submit',async e=>{
 })
 function go(i){tab=i;if(innerWidth<=1120&&chatOpen){chatOpen=false;$('#drawer').hidden=true};render(false)}
 function makeTask(opts){
- const t={id:uid(),domain:Whale.classify(opts.title),date:'',time:'',minutes:60,priority:2,steps:[],done:[],skip:[],repeat:'单次',alert:true,lead:0,...opts}
+ const t={id:uid(),domain:Whale.classify(opts.title),date:'',time:'',minutes:60,priority:2,steps:[],done:[],skip:[],repeat:'单次',alert:true,voice:true,lead:0,...opts}
  t.title=t.title.trim()
  if(!t.title||t.title.length>300)throw Error('请填写事项名称')
  if(t.date&&(!Number.isFinite(+date(t.date))||day(date(t.date))!==t.date))throw Error('请检查日期')
@@ -69,7 +70,7 @@ function makeTask(opts){
 }
 function taskEditor(id,initial={}){
  const existing=db.tasks.find(t=>t.id===id)
- let a=existing||{title:'',minutes:60,priority:2,domain:0,alert:true,repeat:'单次',...initial}
+ let a=existing||{title:'',minutes:60,priority:2,domain:0,alert:true,voice:true,repeat:'单次',...initial}
  dialog(id?'编辑事项':'新建事项',
  field('事项',input('title',a.title,'例如，整理实验记录','text','maxlength=300 required'))+field('备注',area('notes',a.notes||'','',2))+
  `<div class=two>${field('分域',select('domain',domains.map((n,i)=>[i,n]),a.domain))}${field('所属课题',select('project',[['','独立事项'],...db.projects.map(x=>[x.id,x.title])],a.project))}</div>
@@ -79,6 +80,9 @@ function taskEditor(id,initial={}){
  <div id=weekdays class="row wrap" ${a.repeat==='自定义'?'':'hidden'}>${Array.from('日一二三四五六',(s,i)=>box('dow'+i,s,a.weekdays?.includes(i))).join('')}</div>
  <div class="row wrap">${box('fixed','固定安排',a.fixed)}${box('star','星标',a.star)}${box('alert','提醒我',a.alert)}${box('voice','语音念出',a.voice)}</div>
  <div class=two>${field('提前分钟',input('lead',a.lead||0,'','number','min=0 max=1440'))}${field('提醒方式',select('level',['提醒卡','轻提醒','仅文字'],a.level))}</div>
+ ${field('最迟完成（可选）',input('deadline',a.deadline||'','','datetime-local'))}
+ ${field('最早开始（可选）',input('notBefore',a.notBefore||'','','datetime-local'))}
+ ${field('前置任务',select('dependsOn',[['','无'],...db.tasks.filter(t=>t.id!==id).map(t=>[t.id,t.title])],a.dependsOn))}
  ${field('子任务 · 每行一项',area('steps',(a.steps||[]).map(x=>x.title).join('\n')))}
  ${(a.steps||[]).map((x,i)=>box('step'+i,x.title,x.date)).join('')}`,
  '保存',f=>{
@@ -87,7 +91,7 @@ function taskEditor(id,initial={}){
   if(!f.date)f.time=''
   if(f.until&&f.until<f.date)throw Error('截止日期早于开始日期')
   const steps=f.steps.split('\n').map(t=>t.trim()).filter(Boolean).map(title=>{let n=a.steps?.findIndex(x=>x.title===title)??-1;return {title,date:n>=0&&f['step'+n]?a.steps[n].date||today():''}})
-  let next=makeTask({...a,title:f.title,notes:f.notes,domain:+f.domain,project:f.project,date:f.date,time:f.time,minutes:+f.minutes,repeat:f.repeat,until:f.until,priority:+f.priority,lead:+f.lead,fixed:!!f.fixed,voice:!!f.voice,alert:!!f.alert,star:!!f.star,weekdays,steps,level:f.level,auto:false})
+  let next=makeTask({...a,title:f.title,notes:f.notes,domain:+f.domain,project:f.project,date:f.date,time:f.time,minutes:+f.minutes,repeat:f.repeat,until:f.until,priority:+f.priority,lead:+f.lead,fixed:!!f.fixed,voice:!!f.voice,alert:!!f.alert,star:!!f.star,weekdays,steps,level:f.level,auto:false,deadline:f.deadline||'',notBefore:f.notBefore||'',dependsOn:f.dependsOn||'',locked:!!f.fixed})
   change('已保存「'+next.title+'」',()=>{if(existing)Object.assign(existing,next);else db.tasks.push(next)})
  },existing?bare('delete:'+id,'删除')+bare('exportOne:'+id,'导出日历'):'')
 }
@@ -95,11 +99,11 @@ function projectEditor(id){
  const a=db.projects.find(x=>x.id===id)||{id:uid(),records:[],sources:[]}
  dialog('课题轨道',field('课题标题',input('title',a.title,'课题名称','text','required'))+
  field('研究目标 · 每行一项，按日期或阶段排序',area('goals',a.goals,'3 月 10 日筛选文献\n3 月 20 日前完成初稿\n初稿完成后投稿',5))+
- field('阶段',input('stage',a.stage,'调研、初稿、在审、返修…'))+field('进展或备注',area('notes',a.notes))+
+ field('分域',select('domain',domains.map((n,i)=>[i,n]),a.domain||0))+field('返修轮次',input('revision_round',a.revision_round||0,'','number','min=0 max=99'))+field('阶段',input('stage',a.stage,'调研、初稿、在审、返修…'))+field('进展或备注',area('notes',a.notes))+
  `<div class=two>${field('开始日期',input('from',a.from,'','date'))}${field('结束日期',input('to',a.to,'','date'))}</div>`+
- box('priority','第一优先级',a.priority)+box('archived','归档课题',a.archived),'保存',f=>{
+ box('priority','第一优先级',a.priority===true||a.priority===1)+box('archived','归档课题',a.archived),'保存',f=>{
   if(!f.title.trim()||f.from&&f.to&&f.from>f.to)throw Error('请检查标题和起止时间')
-  change('已保存课题',()=>{Object.assign(a,{...f,goals:Whale.goalLines(f.goals).join('\n'),priority:!!f.priority,archived:!!f.archived});if(!id)db.projects.push(a);projectID=a.id})
+  change('已保存课题',()=>{Object.assign(a,{...f,goals:Whale.goalLines(f.goals).join('\n'),priority:f.priority?1:2,domain:+f.domain,revision_round:+f.revision_round,archived:!!f.archived});if(!id)db.projects.push(a);projectID=a.id})
  },id?bare('dropProject:'+id,'删除课题'):'')
 }
 function dateEditor(id){
@@ -126,6 +130,7 @@ function planDraft(kind,automatic=false){
 function project(){return db.projects.find(x=>x.id===projectID)}
 function formValue(s){return document.querySelector('[name="'+s+'"]')?.value.trim()||''}
 function log(kind,extra={}){
+ if(db.logs.some(x=>x.kind===kind&&x.date===(extra.date||today())&&x.at&&Date.now()-x.at>=0&&Date.now()-x.at<60000))return toast('刚刚已经记过，没有重复计入。');
  change('已记录'+(names[kind]||kind),()=>db.logs.push({id:uid(),kind,date:today(),at:Date.now(),title:names[kind]||kind,...extra}))
 }
 function dayView(d){
@@ -153,21 +158,24 @@ function editCare(){
 }
 function pickModel(){
  const current=p().provider
- dialog('选择对话模型',field('服务商',select('provider',providers,current))+'<div id=customURL></div>'+field('API 密钥 · 留空沿用该服务的密钥',input('key','','仅保存在本机','password','autocomplete=off'))+
- '<div class=row>'+input('filter','','搜索模型')+btn('catalog','刷新列表')+bare('forget','移除密钥')+'</div><div class=sub id=catalogInfo></div>'+field('可用模型',select('model',p().model?[p().model]:[],p().model))+
+ dialog('选择对话模型',field('服务商',select('provider',providers,current))+field('接口协议',select('protocol',[['automatic','自动识别'],['responses','OpenAI Responses'],['chat','OpenAI Chat Completions 兼容'],['anthropic','Anthropic Messages'],['gemini','Gemini 原生']],p().protocol||'automatic'))+'<div id=customURL></div>'+'<details><summary>高级连接选项</summary>'+field('鉴权方式',select('auth',[['automatic','自动'],['bearer','Bearer'],['api-key','API-Key'],['x-api-key','X-API-Key'],['x-goog-api-key','X-Goog-API-Key'],['none','无鉴权']],p().modelOptions?.auth||'automatic'))+field('模型目录地址（可选，同一服务）',input('modelsURL',p().modelOptions?.models||''))+field('API 版本参数（可选）',input('apiVersion',p().modelOptions?.version||''))+'</details>'+field('API 密钥 · 留空沿用该服务的密钥',input('key','','仅保存在本机','password','autocomplete=off'))+
+ '<div class=row>'+input('filter','','搜索模型')+btn('catalog','刷新列表')+btn('importCatalog','导入目录')+bare('forget','移除密钥')+'</div><div class=sub id=catalogInfo></div>'+field('可用模型',select('model',p().model?[p().model]:[],p().model))+
  empty('仅发送已输入的对话内容和最近上下文。附加计划摘要需单独开启。'),'使用此模型',async f=>{
-  if(!f.model||!catalogItems.includes(f.model)||catalogFor!==f.provider+(f.endpoint||''))throw Error('请先刷新列表，再选择模型')
+  if(secret(f.apiVersion||''))throw Error('API 版本字段不能填写密钥');
+  if(!f.model||!catalogItems.includes(f.model)||catalogFor!==f.provider+(f.endpoint||'')+(f.protocol||'automatic'))throw Error('请先刷新列表，再选择模型')
   if(f.key)services=await api('credentials',{provider:f.provider,endpoint:f.endpoint,key:f.key})
-  Object.assign(p(),{model:f.model,provider:f.provider,endpoint:f.endpoint||''})
+  Object.assign(p(),{model:f.model,provider:f.provider,endpoint:f.endpoint||'',protocol:f.protocol||'automatic',modelOptions:{auth:f.auth,models:f.modelsURL,version:f.apiVersion}})
+  p().connections??={};p().connections[f.provider]={model:f.model,endpoint:f.endpoint||'',protocol:p().protocol,options:p().modelOptions}
   await save();render();toast('已选用 '+f.model)
  })
  providerChanged()
 }
 let catalogItems=[],catalogFor=''
 function providerChanged(){
- const provider=formValue('provider')
- $('#customURL').innerHTML=['自定义','Ollama'].includes(provider)?field('API 根地址',input('endpoint',provider===p().provider?p().endpoint:provider==='Ollama'?'http://127.0.0.1:11434/v1':'','https://example.com/v1')):''
- $('[name=key]').value='';catalogFor=provider+formValue('endpoint');catalogItems=provider===p().provider&&p().model?[p().model]:[]
+ const provider=formValue('provider'),saved=p().connections?.[provider]
+ if(provider!==p().provider){$('[name=protocol]').value=saved?.protocol||'automatic';$('[name=auth]').value=saved?.options?.auth||'automatic';$('[name=modelsURL]').value=saved?.options?.models||'';$('[name=apiVersion]').value=saved?.options?.version||''}
+ $('#customURL').innerHTML=['自定义','Ollama'].includes(provider)?field('API 根地址',input('endpoint',provider===p().provider?p().endpoint:provider==='Ollama'?'http://127.0.0.1:11434/v1':saved?.endpoint||'','https://example.com/v1')):''
+ $('[name=key]').value='';catalogFor=provider+formValue('endpoint')+(formValue('protocol')||'automatic');catalogItems=provider===p().provider&&p().model?[p().model]:saved?.model?[saved.model]:[]
  filterCatalog()
  $('#catalogInfo').textContent=services.some(x=>x===provider||x.startsWith(provider+':'))?'已有本机密钥':'选择服务后读取可用的对话模型。'
 }
@@ -235,7 +243,7 @@ function execute(actions,target=threadObject()){
     let v=a.value,k=a.key
     let bounds={work:[5,180],rest:[1,20],grace:[1,10],focus:[1,180],pause:[1,30],speed:[0.65,1.6],theme:[0,5],water:[1,24],volume:[0,100],catVolume:[0,100],pauseSeconds:[1,10]}
     if(Object.hasOwn(bounds,k)){
-     const [lo,hi]=bounds[k];if(typeof v!=='number'||v<lo||v>hi||k!=='speed'&&!Number.isInteger(v))throw Error('设置值超出范围')
+     const [lo,hi]=bounds[k];if(typeof v!=='number'||v<lo||v>hi||!['speed','pauseSeconds'].includes(k)&&!Number.isInteger(v))throw Error('设置值超出范围')
     }else if(['am','pm','wake','sleep','start'].includes(k)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)){}
     else if(['voice','briefVoice'].includes(k)&&Number.isInteger(v)&&voices[v])v=voices[v]
     else if(k==='dark'&&['深色','浅色','跟随系统'].includes(v)){}
@@ -307,7 +315,7 @@ async function ask(text){
 }
 function chatAPI(system,rows){
  if(!p().model)throw Error('请先选择模型')
- return api('chat',{provider:p().provider,endpoint:p().endpoint,model:p().model,history:[{role:'system',content:system},...rows.map(m=>({role:m.user?'user':'assistant',content:m.text}))]})
+ return api('chat',{provider:p().provider,endpoint:p().endpoint,model:p().model,protocol:p().protocol||'automatic',options:p().modelOptions||{},history:[{role:'system',content:system},...rows.map(m=>({role:m.user?'user':'assistant',content:m.text}))]})
 }
 function secret(s){return /(?:sk-|ghp_|github_pat_|Bearer\s+|AIza)[A-Za-z0-9_\-]{10,}/i.test(s)}
 function ref(id){return [...db.news,...db.library,...rawResults].find(x=>x.id===id)}
@@ -327,7 +335,7 @@ async function refreshNews(auto=false){
  if(!auto)toast('正在获取订阅源…')
  try{
  let active=feeds.filter(f=>p().topics.includes(f[0])).map(f=>({topic:f[0],name:f[1],url:f[2]})).concat(p().sources).slice(0,16)
- let rows=await Promise.allSettled(active.map(x=>api('feed',{url:x.url}).then(a=>a.slice(0,5).map(q=>({...q,source:x.name,topic:x.topic||x.name,id:uid()})))))
+ let rows=await Promise.allSettled(active.map(x=>api('feed',{url:x.url}).then(a=>a.slice(0,5).map(q=>({...q,source:x.name,topic:x.topic||x.name,id:uid(),verifiedPublication:!!q.time&&Number.isFinite(+new Date(q.time))})))))
  if(!p().news)return
  const result=rows.flatMap(x=>x.value||[]).filter((x,i,a)=>a.findIndex(y=>x.url===y.url||y.title===x.title)===i)
  if(!result.length)throw Error('没有获得带来源的近期资讯，保留上次内容。')
@@ -338,7 +346,7 @@ async function refreshNews(auto=false){
   }catch{toast('提炼不可用，显示来源摘要')}
  }
  if(!p().news)return
- db.news=result;db.newsDay=today();save()
+ db.news=result;db.newsDay=today();db.newsKey=JSON.stringify([p().topics,p().sources]);save()
  if(tab===2||tab===0)render()
  }catch(e){newsError=e.message;if(!auto)issue(e)}finally{fetching=false}
 }
@@ -358,9 +366,10 @@ function readAloud(text,briefing=false){
  api('speak',{text,voice:briefing&&p().briefVoice!=='跟随对话'?p().briefVoice:p().voice})
 }
 function focus(){
- if(db.focus){db.focus=null;api('sound',{text:'stop'})}
+ if(db.focus){db.focus=null;api('sound',{text:'stop'});api('focusAction',{text:'off'}).catch(issue)}
  else {
   db.focus={end:Date.now()+p().focus*60000,rest:false}
+  api('focusAction',{text:'on'}).catch(issue)
   if(p().noise!=='安静')api('sound',{text:p().noise})
  }
  save();updateTime()
@@ -392,8 +401,8 @@ function except(t,d){
 }
 function toggleDone(t,d){
  change('已更新完成状态',()=>{
- if(completed(t,d)){t.done=t.repeat==='单次'?[]:t.done.filter(z=>z!==d)}
- else{(t.done??=[]).push(t.repeat==='单次'?today():d)
+ if(completed(t,d)){t.done=t.repeat==='单次'?[]:t.done.filter(z=>z!==d);if(t.repeat==='单次')t.completions={};else if(t.completions)delete t.completions[d]}
+ else{const key=t.repeat==='单次'?today():d;(t.done??=[]).push(key);(t.completions??={})[key]=today()
  if(p().learn!=='关闭'&&t.time){const k=t.domain+'-'+Math.floor(minute(t.time)/60);db.patterns[k]=(db.patterns[k]||0)+1}}
  })
 }
@@ -504,7 +513,7 @@ async function run(name,el){
  case 'saveRef':if(!db.library.some(x=>x.url===ref(id).url))change('已收藏',()=>db.library.unshift(ref(id)));closeDialog();break
  case 'collect':editText('新增笔记','内容','',v=>{if(v)change('已添加笔记',()=>db.library.unshift({id:uid(),title:v.slice(0,18),text:v}))});break
  case 'unsave':change('已移除收藏',()=>db.library=db.library.filter(x=>x.id!==id));break
- case 'readBrief':readAloud(Whale.summary(db,tab===2?!!brief:now().getHours()>=18).join(' '),true);break
+ case 'readBrief':readAloud(Whale.summary(db,tab===2?!!brief:now().getHours()>=18||now().getHours()<6).join('\n'),true);break
  case 'carry':{
   const d=now().getHours()<9?shift(today(),-1):today()
   let rows=on(db,d).filter(x=>!completed(x,d)&&!x.fixed&&x.repeat==='单次')
@@ -532,9 +541,9 @@ async function run(name,el){
  case 'apply':if(pending&&pending.target===threadObject()&&JSON.stringify(db.tasks)===pending.expected){let curr=pending;pending=null;execute(curr.actions,curr.target)}else{pending=null;toast('安排已变化，请重新预览')}drawChat();break
  case 'reject':pending=null;drawChat();break
  case 'model':pickModel();break
- case 'catalog':{let provider=formValue('provider'),endpoint=formValue('endpoint')
-  $('#catalogInfo').textContent='正在读取…';let items=await api('models',{provider,endpoint,key:formValue('key')})
-  if($('#catalogInfo')&&formValue('provider')===provider&&formValue('endpoint')===endpoint){catalogItems=items;catalogFor=provider+endpoint;filterCatalog();$('#catalogInfo').textContent='已读取 '+items.length+' 个模型'}break}
+ case 'catalog':{let provider=formValue('provider'),endpoint=formValue('endpoint'),protocol=formValue('protocol')||'automatic'
+  $('#catalogInfo').textContent='正在读取…';let items=await api('models',{provider,endpoint,protocol,options:{auth:formValue('auth'),models:formValue('modelsURL'),version:formValue('apiVersion')},key:formValue('key')})
+  if($('#catalogInfo')&&formValue('provider')===provider&&formValue('endpoint')===endpoint){catalogItems=items;catalogFor=provider+endpoint+protocol;filterCatalog();$('#catalogInfo').textContent='已读取 '+items.length+' 个模型'}break}
  case 'forget':services=await api('forget',{provider:formValue('provider'),endpoint:formValue('endpoint')});if(p().provider===formValue('provider'))p().model='';save();providerChanged();$('#catalogInfo').textContent='已移除';break
  case 'mic':openChat();await api('record',{text:voiceState?'finish':p().automaticVoice?'auto':'manual'});break
  case 'dictate':await api('record',{text:'diary'});break
@@ -695,15 +704,14 @@ function pulse(x){
    once(t.id+y+t.time+t.lead,()=>signals.push({text:t.time+' '+t.title,speak:t.voice,task:t.id,date:y}))
   }
  }
- if(p().news&&m>=p().am&&db.newsDay!==d&&eligible&&p().topics.length+p().sources.length>0)once('news'+d,()=>refreshNews(true))
+ if(p().news&&m>=p().am&&(db.newsDay!==d||db.newsKey!==JSON.stringify([p().topics,p().sources]))&&eligible&&p().topics.length+p().sources.length>0)once('news'+d+JSON.stringify(p().topics),()=>refreshNews(true))
  if(p().watch&&eligible)api('watch').then(minutes=>{live.watch=minutes;db.watchMinutes=minutes}).catch(()=>{})
  if(p().city&&db.weather?.day!==d)once('weather'+d,()=>api('weather',{query:p().city}).then(text=>{db.weather={day:d,text};save()}).catch(()=>{}))
- if(p().autoPlan&&eligible&&m>=p().start&&now().getHours()>=9&&p().execution==='自动执行'&&(!db.planPause||Date.now()>db.planPause)&&unplaced().length)once('plan'+d,()=>planDraft('today',true))
  for(let [id,onOff,at,title] of [['am','morning','am','早报'],['pm','evening','pm','睡前安排'],['noon','midday','noon','午间简报']]){
   if(p()[onOff]&&minute(m)>=minute(p()[at])&&minute(m)<minute(p()[at])+10&&eligible)once(id+d,()=>{
-   let text=Whale.summary(db,id==='pm').join(' ')
+   let text=Whale.summary(db,id==='pm').join('\n')
    signals.push({text:title+' · '+text.slice(0,88),speak:false})
-   if(p().speak)readAloud(text,true)
+   if(p().speak)readAloud(text,true,true)
   })
  }
  if(p().coaching!==false&&eligible&&signals.length===0){
@@ -720,7 +728,7 @@ function pulse(x){
  if(signals.length){
   api('notify',{text:signals.map(y=>y.text).join('。'),kind:signals[0].task||'',query:signals[0].date||''})
   let spoken=signals.filter(y=>y.speak).map(y=>y.text)
-  if(spoken.length&&p().speak&&eligible)readAloud(spoken.join('。'))
+  if(spoken.length&&p().speak&&eligible)readAloud(spoken.join('。'),false,true)
  }
  for(let id in db.reminded)if(db.reminded[id]<shift(d,-7))delete db.reminded[id]
  if(dirty)save()
@@ -746,8 +754,12 @@ window.deliver=(event,value)=>{
  }
  if(event==='pulse')pulse(value)
  if(event==='shortcuts'){hotkeys=value;if(tab===4&&settings===1)render()}
+ if(event==='preferencesChange'){Object.assign(p(),value);save();render()}
  if(event==='feedback')toast(value)
  if(event==='recording'){voiceState=value;if(chatOpen)drawChat();if($('#recordText'))$('#recordText').textContent=value}
+ if(event==='transcriptPartial'){
+  if(chatOpen&&$('#draft')){$('#draft').value=value;draft=value}
+ }
  if(event==='transcript'){
   voiceState=''
   if(value.kind==='diary'){if($('[name=journal]'))$('[name=journal]').value=value.text;else logNote(value.text,'日记')}
@@ -764,7 +776,7 @@ window.deliver=(event,value)=>{
   if(value)$('#top').insertAdjacentHTML('afterbegin','<div id=player>'+bare('pauseSpeech','暂停')+bare('resumeSpeech','继续')+bare('stopSpeech','停止')+'</div>')
   
  }
- if(event==='speechEnd'&&p().continuous&&chatOpen&&!voiceState&&p().reply&&now().getHours()>=9)api('record',{text:'auto'})
+ if(event==='speechEnd'&&p().continuous&&chatOpen&&!voiceState&&p().reply&&window.speechKind==='reply'&&now().getHours()>=9)api('record',{text:'auto'})
  if(event==='preview'&&$('[data-a=preview]'))$('[data-a=preview]').textContent=value?'结束预览':'加速预览 12 秒'
  if(event==='event'){
   if(value==='palette'){if(chatOpen&&$('#draft')===document.activeElement)run('chat');else openChat()}
@@ -797,14 +809,15 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',async e=>{
  let t=e.target
- if(t.name==='provider')providerChanged()
+ if(t.name==='provider'){if($('[name=protocol]'))$('[name=protocol]').value='automatic';providerChanged()}
+ if(t.name==='protocol'){catalogFor=formValue('provider')+formValue('endpoint')+formValue('protocol');catalogItems=[];filterCatalog()}
  if(t.name==='repeat')$('#weekdays').hidden=t.value!=='自定义'
  if(!t.name?.startsWith('p.'))return
  let k=t.name.slice(2),value=t.type==='checkbox'?t.checked:t.type==='number'?Number(t.value):t.value
  if(!t.checkValidity()||value===''){t.reportValidity();render();return}
  try{
   if(k==='startup')await api('autostart',{enabled:value})
-  change('设置已更新',()=>p()[k]=value)
+  change('设置已更新',()=>{p()[k]=value;if(k==='mode')p().modeUntil=value==='自动'?0:Date.now()+120*60000})
   if(k==='news'&&value)refreshNews()
   if(k==='news'&&!value)api('stopSpeech')
   if(k==='mode')closeDialog()
@@ -815,7 +828,7 @@ document.addEventListener('keydown',e=>{
  if(e.isComposing||e.repeat)return
  if(e.key==='Escape'&&!$('#dialog').open){if(voiceState)run('cancelRec');else if(working)run('stop');else if(chatOpen)run('chat');else api('stopSpeech')}
  if(e.key!=='Enter')return
- if(e.target.id==='quick'){e.preventDefault();let hits=searchResults(query);run(e.ctrlKey?'quickAdd':hits[0]?.[0]||'ask').catch(issue)}
+ if(e.target.id==='quick'){e.preventDefault();let hits=searchResults(query);run(e.ctrlKey?'ask':hits[0]?.[0]||'quickAdd').catch(issue)}
  if(e.target.id==='planText'){e.preventDefault();run('addLine').catch(issue)}
  if(e.target.id==='draft'&&!e.shiftKey){e.preventDefault();run('send').catch(issue)}
 })
@@ -823,13 +836,13 @@ document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-a=hold]')
 document.addEventListener('pointerup',()=>{if(held){held=false;api('record',{text:'finish'})}})
 document.addEventListener('dragstart',e=>{let x=e.target.closest('[draggable=true]');if(x)e.dataTransfer.setData('text/plain',x.dataset.id)})
 document.addEventListener('dragover',e=>{if(e.target.closest('[data-lane]'))e.preventDefault()})
-function hitTime(lane,e){return hh(Math.min(1435,Math.round(calendarAxis.from((e.clientY-lane.getBoundingClientRect().top)/(mode===1?1.36:1.12))/5)*5))}
+function hitTime(lane,e){const min=calendarAxis.from(e.clientY-lane.getBoundingClientRect().top);return min===null?null:hh(Math.min(1435,Math.round(min/5)*5))}
 document.addEventListener('drop',e=>{
  const lane=e.target.closest('[data-lane]');if(!lane)return;e.preventDefault()
  const t=db.tasks.find(x=>x.id===e.dataTransfer.getData('text/plain'))
- if(t)reschedule(t,lane.dataset.lane,hitTime(lane,e))
+ const time=hitTime(lane,e);if(t&&time!==null)reschedule(t,lane.dataset.lane,time)
 })
-document.addEventListener('dblclick',e=>{let v=e.target.closest('[data-lane]');if(v&&!e.target.closest('button'))taskEditor(null,{date:v.dataset.lane,time:hitTime(v,e)})})
+document.addEventListener('dblclick',e=>{let v=e.target.closest('[data-lane]');if(v&&!e.target.closest('button')){const time=hitTime(v,e);if(time!==null)taskEditor(null,{date:v.dataset.lane,time})}})
 async function launch(){
  const state=await api('init')
  revision=state.revision;testMode=state.testing;services=state.keys||[]

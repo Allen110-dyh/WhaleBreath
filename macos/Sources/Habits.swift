@@ -26,6 +26,9 @@ struct Settings: Codable, Equatable {
     var assistantModel = "gpt-5.4-mini"
     var assistantKeySaved = false
     var assistantProvider = "openai", assistantBaseURL = ""
+    var assistantProtocol:String?
+    var assistantOptions:[String:String]?
+    var assistantConnections:[String:[String:String]]?
     var assistantProfiles:[String:String] = [:]
     var assistantKeyScopes:Set<String> = []
     var assistantSharingScopes:Set<String> = []

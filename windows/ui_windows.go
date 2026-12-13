@@ -64,19 +64,28 @@ var lastReminder time.Time
 var careNames = map[string]string{"water": "喝水", "eye": "远眺", "move": "起身活动", "stretch": "伸展肩颈", "face": "护肤", "smile": "微笑", "posture": "调整坐姿", "breath": "深呼吸"}
 
 func care(now time.Time, rest bool, idle int) string {
-	if prefs.Care == "关闭" || prefs.Care == "" || blocking {
+	if prefs.Care == "关闭" || prefs.Care == "" || blocking || prefs.SprintUntil > now.UnixMilli() {
 		return ""
 	}
 	if !rest {
 		if prefs.Care == "只在休息" || time.Since(lastBatch) < 20*time.Minute || idle >= prefs.Away*60 || rhythm.Prompt {
 			return ""
 		}
-		if idle < 20 && (prefs.Care == "休息或空闲" || rhythm.Active < min(data.Work*60-120, 2700)) {
+		if idle < 20 {
 			return ""
 		}
 	}
 	tips := []string{}
-	for _, s := range []string{"eye", "water", "stretch", "move", "posture", "breath", "smile", "face"} {
+	order := []string{"eye", "water", "stretch", "move", "posture", "breath", "smile", "face"}
+	if contextHint != "" {
+		for i, k := range order {
+			if k == contextHint {
+				order = append([]string{k}, append(order[:i], order[i+1:]...)...)
+				break
+			}
+		}
+	}
+	for _, s := range order {
 		m := prefs.Intervals[s]
 		if m < 1 {
 			continue
@@ -101,21 +110,43 @@ func care(now time.Time, rest bool, idle int) string {
 }
 func tick() {
 	now := time.Now()
+	tickRestViews(now)
 	if silent() {
 		if playing() {
 			stopSpeech()
 		}
-		if len(playingSound) > 0 {
+		if len(playingSound) > 0 || musicStarted {
 			cue("stop")
 		}
 	}
 	if locked {
 		return
 	}
+	if prefs.Armed != nil && !*prefs.Armed {
+		rhythm.Last = now
+		push("pulse", map[string]any{"mode": "已暂停", "active": rhythm.Active, "protected": true, "activeWindow": false})
+		updatePet()
+		return
+	}
 	if prefs.Rest == 0 {
 		return
 	}
+	if prefs.Mode != "自动" && prefs.ModeUntil > 0 && now.UnixMilli() >= prefs.ModeUntil {
+		prefs.Mode = "自动"
+		prefs.ModeUntil = 0
+		push("preferencesChange", map[string]any{"mode": "自动", "modeUntil": 0})
+	}
 	h, app := foreground()
+	if rhythm.Active == 0 && rhythm.Until.IsZero() {
+		cycleLimit = prefs.Work
+		if contextCycle >= 5 && contextCycle <= prefs.Work {
+			cycleLimit = contextCycle
+		}
+	}
+	data.Work = cycleLimit
+	if data.Work < 5 {
+		data.Work = prefs.Work
+	}
 	cat := category(app)
 	idle := idleSeconds()
 	if h != lastKey && lastKey != 0 && h != popup && idle < 5 {
@@ -153,6 +184,11 @@ func tick() {
 	}
 	if prefs.Mode != "自动" && prefs.Mode != "" && mode != "离席" {
 		mode = prefs.Mode
+	}
+	if prefs.Mode == "自动" && contextApp == app && prefs.Rules[app] == "" {
+		if inferred := map[string]string{"work": "专注中", "course": "阅读", "leisure": "娱乐", "meeting": "会议"}[contextLabel]; inferred != "" && mode != "离席" {
+			mode = inferred
+		}
 	}
 	blocking = mode == "娱乐" || mode == "会议" || mode == "休息" || recording() || full && prefs.Mode == "自动"
 	away := idle >= prefs.Away*60
@@ -242,7 +278,7 @@ func tick() {
 		stopYarn()
 	}
 	updatePet()
-	push("pulse", map[string]any{"app": app, "category": cat, "mode": mode, "active": rhythm.Active, "remaining": max(0, time.Until(rhythm.Until).Seconds()), "activeWindow": !blocking && idle < 60, "changed": changed, "protected": blocking || away || rhythm.Prompt || !rhythm.Until.IsZero()})
+	push("pulse", map[string]any{"idle": idle, "kind": foregroundKind(app), "cycle": data.Work, "prompt": rhythm.Prompt, "app": app, "category": cat, "mode": mode, "active": rhythm.Active, "remaining": max(0, time.Until(rhythm.Until).Seconds()), "activeWindow": !blocking && idle < 60, "changed": changed, "protected": blocking || away || rhythm.Prompt || !rhythm.Until.IsZero()})
 	if now.Unix()%30 == 0 {
 		b, _ := json.Marshal(struct {
 			Stamp  int64

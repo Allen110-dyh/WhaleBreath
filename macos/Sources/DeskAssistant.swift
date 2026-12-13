@@ -101,24 +101,24 @@ struct DeskMessage: Codable, Equatable, Identifiable {
         return engine.p.assistantModel
     }
     func modelChoices(_ endpoint:ModelEndpoint)->[CatalogModel] {
-        var rows=catalogCache[endpoint.scope] ?? []
+        var rows=catalogCache[endpoint.catalogID] ?? []
         if let saved=savedModel(endpoint),!rows.contains(where:{$0.id==saved}) {
             rows.insert(CatalogModel(id:saved,name:saved),at:0)
         }
         return rows
     }
     func loadModels(_ endpoint:ModelEndpoint,entered:String="",refresh:Bool=false) async throws->[CatalogModel] {
-        if !refresh,entered.isEmpty,let cached=catalogCache[endpoint.scope] {return cached}
+        if !refresh,entered.isEmpty,let cached=catalogCache[endpoint.catalogID] {return cached}
         let secret:String
         do {secret=try await key(for:endpoint,entered:entered,publicList:true,allowInteraction:refresh)}
         catch is LockedProvider {throw DeskError("已存密钥需要授权。点「刷新列表」授权本次读取。")}
         try Task.checkCancellation()
         let rows=try await planner.catalog.models(endpoint,key:secret)
         try Task.checkCancellation()
-        if entered.isEmpty {catalogCache[endpoint.scope]=rows}
+        if entered.isEmpty {catalogCache[endpoint.catalogID]=rows}
         return rows
     }
-    func activeEndpoint() throws -> ModelEndpoint { try ModelEndpoint(service, custom: engine.p.assistantBaseURL) }
+    func activeEndpoint() throws -> ModelEndpoint { try ModelEndpoint(service, custom: engine.p.assistantBaseURL,wire:engine.p.assistantProtocol.flatMap(ModelWire.init(rawValue:)) ?? .automatic,options:engine.p.assistantOptions ?? [:]) }
     func hasKey(_ endpoint: ModelEndpoint) -> Bool {
         engine.p.assistantKeyScopes.contains(endpoint.scope) ||
         (endpoint.service == .openai && service == .openai && engine.p.assistantKeySaved)
@@ -487,7 +487,7 @@ struct DeskMessage: Codable, Equatable, Identifiable {
             let value=try endpoint.credential(entered)
             if !value.isEmpty {
                 try await vaultFor(endpoint).save(value)
-                catalogCache[endpoint.scope]=nil
+                catalogCache[endpoint.catalogID]=nil
                 if endpoint.service == .openai {openAIKeyGeneration+=1}
                 saved=true
             }
@@ -499,6 +499,11 @@ struct DeskMessage: Codable, Equatable, Identifiable {
         if saved {engine.data.settings.assistantKeyScopes.insert(endpoint.scope)}
         engine.data.settings.assistantProvider=endpoint.service.rawValue
         engine.data.settings.assistantBaseURL=endpoint.service == .custom ? endpoint.base.absoluteString : ""
+        var connections=engine.p.assistantConnections ?? [:]
+        connections[endpoint.service.rawValue]=endpoint.options.merging(["base":endpoint.base.absoluteString,"wire":endpoint.automatic ? "automatic":endpoint.wire.rawValue]){$1}
+        engine.data.settings.assistantConnections=connections
+        engine.data.settings.assistantOptions=endpoint.options
+        engine.data.settings.assistantProtocol=endpoint.automatic ? "automatic":endpoint.wire.rawValue
         engine.data.settings.assistantModel=model.id
         engine.data.settings.assistantKeySaved=saved
         engine.data.settings.cloudEnabled=true
@@ -511,7 +516,7 @@ struct DeskMessage: Codable, Equatable, Identifiable {
         engine.data.settings.assistantKeyScopes.remove(endpoint.scope)
         engine.data.settings.assistantSharingScopes.remove(endpoint.scope)
         engine.data.settings.assistantProfiles.removeValue(forKey:endpoint.scope)
-        catalogCache[endpoint.scope]=nil
+        catalogCache[endpoint.catalogID]=nil
         if service == endpoint.service {engine.data.settings.assistantKeySaved=false;engine.data.settings.cloudEnabled=false}
         recovery=nil;connectionMessage="已移除连接。";engine.dirty=true;notify()
     }

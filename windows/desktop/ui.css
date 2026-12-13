@@ -117,3 +117,70 @@ dialog .title{margin-bottom:18px}label.form{display:grid;gap:5px;color:var(--sub
 @container(max-width:980px){.three:has(.datecard){grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}.datecard strong{font-size:24px}}
 @container(max-width:750px){.hero .hint{max-width:260px}.row>.grow{overflow-wrap:anywhere}.formfoot{flex-wrap:wrap}.bar h2{min-width:8ch}.task .grow{min-width:100px}.planline{flex-wrap:wrap}}
 body.dark .hero{filter:brightness(.87)}
+
+/* Measurements follow WorkspaceLayout in the Mac app. */
+#nav{width:170px;padding:24px 12px 18px}
+.brand{font-size:17px;gap:8px;margin-bottom:25px}.logo{width:32px;height:32px}
+.nav{padding:9px 12px;font-size:14px;gap:10px}
+#top{padding:18px 24px 12px;min-height:65px}
+#top h1{font-size:21px;font-weight:600}
+#view{padding:6px 24px 32px}.content{max-width:1100px;gap:16px}
+.card{padding:18px;border-radius:16px}.title h2{font-size:15px}
+.hero{border-radius:16px;min-height:168px;padding:22px 24px}.hero h1{font-size:36px;font-weight:600}
+.themegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.theme-option{display:flex;flex-direction:column;padding:6px;position:relative;overflow:hidden;border:1px solid var(--edge);background:var(--solid);border-radius:14px}
+.theme-option.selected{outline:2px solid var(--brand);outline-offset:1px}
+.theme-scene{position:relative;display:block;height:88px;width:100%;overflow:hidden;border-radius:9px;background:var(--sky)}
+.theme-scene .land{position:absolute;width:100%;height:100%;inset:0}
+.theme-scene .pet{position:absolute;bottom:-9px;right:13%;width:94px}
+.theme-scene .pet.whale{width:140px;bottom:4px}
+.theme-option>span:last-of-type{font-size:14px;font-weight:600;line-height:1.5;padding:4px}
+.selected-mark{position:absolute;right:10px;top:10px;border-radius:50%;background:var(--brand);color:var(--solid);font-size:11px;width:19px;height:19px;display:grid;place-items:center;font-style:normal}
+#drawer{width:344px;min-width:344px;flex:none}
+.processing{font-size:13px;color:var(--sub);padding:8px}.tools-used{font-size:12px;color:var(--sub);padding:8px}
+.tools-used>p{padding-top:4px}
+.segment{overflow:auto;max-width:100%;flex-wrap:nowrap;scrollbar-width:thin}
+#view .segment{width:max-content}
+#view .segment button{flex:none;font-size:13px}
+#view input[type=number]{max-width:110px}
+#view .line{min-height:42px}
+#drawer .bubble{font-size:14px;line-height:1.65}
+@media(min-width:1040px){#drawer{position:static;max-width:none;box-shadow:none}body:has(#drawer:not([hidden])) #top button{visibility:visible}}
+@media(max-width:1039px){#drawer{position:fixed;right:0;top:0;bottom:0;box-shadow:0 0 0 100vmax #0b1e252b;z-index:8}body:has(#drawer:not([hidden])) #top button{visibility:visible}}
+@media(max-width:920px){#nav{width:170px;padding:24px 12px 18px}.brand{justify-content:flex-start}.brand span,.nav span,.foot{display:initial}.nav{justify-content:flex-start}}
+@container(max-width:600px){.themegrid{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:14px}#view .segment{max-width:100%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.themegrid{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.theme-scene{height:65px}.theme-scene img{width:100%;height:100%;object-fit:cover}
+.theme-option>span:last-of-type{font-size:13px;white-space:nowrap;padding:4px 0}
+@container(max-width:600px){.themegrid{grid-template-columns:repeat(6,minmax(0,1fr))}.theme-option{padding:4px}.theme-option>span:last-of-type{font-size:11px}}
+.brief-parts{display:grid;gap:14px;margin:18px 0}.brief-parts small{display:block;font-size:12px;margin-bottom:3px}
+.news-more{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px}
+
+.today-pair>.card{display:flex;flex-direction:column;min-height:230px}
+.today-pair>.card>.title{padding-bottom:9px;border-bottom:1px solid var(--edge)}
+.next-plan{background:var(--soft);border-radius:12px;padding:12px;margin:12px 0;font-size:13px}
+.quick-note{display:flex;gap:8px;margin-top:auto;padding-top:12px}.quick-note input{width:100%;min-width:0}
+.headline{display:flex;gap:10px;align-items:baseline}.headline>small{width:40px;flex:none}
+.headline>button{text-align:left;white-space:normal;font-size:14px;justify-content:flex-start}
+.hero .weather{font-size:15px;font-weight:500;padding:7px 12px;border-radius:15px;background:var(--panel)}
+.hero>.pet.whale{width:126px;height:118px;bottom:12px}
+
+:root{background:transparent}body{background:linear-gradient(142deg,rgb(var(--rgb)/.14),transparent 54%),color-mix(in srgb,var(--paper) 91%,transparent)}
+.hero>.pet{width:126px;height:118px;right:24px;bottom:12px}
+.card{backdrop-filter:blur(14px) saturate(1.12)}
+
+#readingBar{flex:none;display:flex;align-items:center;gap:12px;padding:10px 24px;border-top:1px solid var(--edge);background:var(--panel);backdrop-filter:blur(18px);min-height:64px}
+#readingBar .grow{min-width:80px}#readingBar p{font-size:13px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#readingBar button{font-size:12px;padding:6px 10px}
+@container(max-width:600px){#readingBar{flex-wrap:wrap;padding:8px 14px}#readingBar .row{margin-left:auto}}
+
+.subtasks{display:grid;padding-left:33px;padding-bottom:8px;gap:2px}.subtasks>button{justify-content:flex-start;white-space:normal;text-align:left;padding:3px;font-size:13px;line-height:1.4}
+.small-check{display:inline-grid;place-items:center;width:14px;height:14px;border:1px solid var(--sub);border-radius:3px;font-size:10px}
+.task-with-steps{border-top:1px solid var(--edge)}.task-with-steps:first-child{border-top:0}
+
+.chat-task-card{padding:11px 12px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;margin:7px 0;font-size:14px}
+.chat-task-card .task{padding:2px 0}.chat-task-card .task .grow strong{font-size:14px;font-weight:550}.chat-task-card .task .sub{font-size:12px}
+.chat-task-card .task>button.bare{padding:4px}.chat-task-card p{font-size:13px;margin-top:6px}
+.removed-card{font-size:13px;color:var(--sub);margin:6px 0}.bubble>small{display:block}

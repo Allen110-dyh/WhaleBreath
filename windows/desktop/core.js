@@ -1,6 +1,7 @@
 'use strict';
 // Works on local civil dates. Recurring entries keep a completion and exception ledger.
 const Whale=(()=>{
+const DesktopRules=typeof module!=='undefined'?require('./rules.js'):CrossPlatform;
 const pad=n=>String(n).padStart(2,'0')
 const day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
 const date=s=>new Date(s+'T12:00:00')
@@ -10,14 +11,14 @@ const monday=s=>shift(s,-((date(s).getDay()+6)%7))
 const hh=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60)
 const minute=s=>Number(s.slice(0,2))*60+Number(s.slice(3,5))
 const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
-const domains=['科研推进','体能活动','日常自护','休息放松','阅读学习']
-const cats=['糯米','松针','墨玉','跳豆','栗子','晴海']
-const colors=['#b17139','#28775f','#625ac0','#b94670','#c85627','#087eaf']
+const domains=['科研推进','起身与运动','日常自护','休息与放松','阅读与学习']
+const cats=['糯米','松针','墨玉','跳豆','栗子','鲸娘']
+const colors=['#23639f','#307854','#827568','#7752ab','#aa690f','#7a8690']
 const names={water:'喝水',eye:'远眺',move:'起身活动',stretch:'颈肩拉伸',face:'护肤',smile:'微笑',posture:'坐姿调整',breath:'呼吸练习',rest:'确认休息',sport:'运动',read:'阅读',progress:'科研成果',joy:'放松',news:'阅读资讯'}
 const themes=['墨笺','青松','星河','莓果','暮橙','晴海']
-const defaults={theme:1,dark:'跟随系统',motion:true,pet:'常驻',petSize:100,petSound:true,catVolume:30,work:50,rest:5,away:6,grace:10,autoReset:true,autoReturn:true,focus:25,pause:5,noise:'安静',wake:'08:30',start:'09:30',sleep:'23:45',water:8,move:3,exercise:30,careKinds:2,goals:[3,3,3,3,3],care:'智能合并',intervals:{water:90,eye:20,move:60,stretch:60,face:720,smile:120,posture:45,breath:150},breakMode:'主题动画',chime:false,careSpeak:false,speak:false,reply:false,automaticVoice:false,pauseSeconds:4,voice:'系统默认',briefVoice:'跟随对话',engine:'系统语音',volume:65,speed:1,city:'',am:'09:30',pm:'00:00',noon:'12:30',morning:true,evening:true,midday:false,news:false,topics:['AI','科技','财经'],readLimit:3,watch:false,activity:false,retain:90,exclude:[],rules:{},mode:'自动',attention:true,sensitivity:5,learn:'自适应',autoPlan:false,execution:'自动执行',share:false,provider:'OpenAI',model:'',endpoint:'',region:'eastasia',recordKey:'Ctrl+Shift+R',paletteKey:'Ctrl+Shift+K',fold:true,folds:[['00:00','08:00']],overlay:'叠加显示',quietTo:0,customHabits:[],briefOrder:['日程','待办','天气','倒数日','资讯'],sources:[]}
+const defaults={theme:5,dark:'跟随系统',motion:true,pet:'常驻',petSize:100,petSound:true,catVolume:30,work:50,rest:2,away:6,grace:10,autoReset:true,autoReturn:true,focus:25,pause:5,noise:'安静',wake:'08:30',start:'09:30',sleep:'23:45',water:8,move:3,exercise:30,careKinds:2,goals:[3,3,3,3,3],care:'智能合并',intervals:{water:90,eye:20,move:60,stretch:65,face:720,smile:150,posture:45,breath:150},breakMode:'主题动画',chime:true,careSpeak:false,speak:true,reply:false,automaticVoice:true,pauseSeconds:3.5,voice:'Serena · 轻柔女声',briefVoice:'跟随对话',engine:'自动选择自然语音',volume:55,speed:1,city:'',am:'09:30',pm:'00:00',noon:'12:30',morning:true,evening:true,midday:false,news:false,topics:['AI','科技','财经'],readLimit:3,watch:false,activity:false,retain:90,exclude:[],rules:{},mode:'自动',attention:true,sensitivity:5,learn:'自适应',autoPlan:false,execution:'自动执行',share:false,provider:'OpenAI',model:'',endpoint:'',region:'eastasia',recordKey:'Ctrl+Shift+R',paletteKey:'Ctrl+Shift+K',fold:true,folds:[['00:00','08:00']],overlay:'叠加显示',quietTo:0,customHabits:[],briefOrder:['日程','待办','天气','倒数日','资讯'],sources:[]}
 function model(old={},today=day(new Date())){
- const db={version:3,prefs:structuredClone(defaults),tasks:[],projects:[],dates:[],logs:[],notes:[],library:[],chats:[],usage:[],news:[],reminded:{},patterns:{},routines:[],plans:[],newsRead:[],autoHistory:[]}
+ const db={version:3,prefs:structuredClone(defaults),tasks:[],projects:[],dates:[],logs:[],notes:[],library:[],chats:[],usage:[],news:[],reminded:{},patterns:{},routines:[],memory:[],nudges:[],briefHistory:[],interests:[],plans:[],newsRead:[],autoHistory:[],habitMemory:{events:[]},learnedProfile:null,durationSamples:{},taskMinutes:{}}
  if(old.version===3){
   Object.assign(db,old)
   db.prefs={...structuredClone(defaults),...old.prefs,intervals:{...defaults.intervals,...old.prefs.intervals}}
@@ -39,11 +40,14 @@ function model(old={},today=day(new Date())){
  return db
 }
 function classify(t){
- if(/锻炼|训练|健身|跑步|骑行|散步|游泳|球|运动|瑜伽/.test(t))return 1
- if(/水|护肤|洗|吃|护眼|看医生|复诊|收拾|打扫|取快递/.test(t))return 2
- if(/休息|玩|电影|音乐|约会|睡|聚餐|旅行|游戏/.test(t))return 3
- if(/读|文献|学习|看书|课程|资料|新闻/.test(t))return 4
- return 0
+ const groups=[
+  [2,['护肤','洗漱','拉伸','喝水','补水','杂事','防晒','家务','还款','交费','呼吸','睡前','维生素']],
+  [1,['健身','跑步','打球','羽毛球','游泳','运动','训练','散步','瑜伽','体态']],
+  [3,['观展','聚餐','娱乐','刷视频','看视频','游戏','电影','散心','哔哩哔哩']],
+  [4,['跨界','阅读','知识','学习','练英语','英语','历史','读书']],
+  [0,['科研','论文','仿真','写作','组会','会议','开会','报告','实验','投稿','返修','工作','研究']]
+ ];
+ return groups.find(([,words])=>words.some(x=>t.toLowerCase().includes(x.toLowerCase())))?.[0]??2;
 }
 function occurs(t,d){
  if(!t.date||d<t.date||t.skip?.includes(d)||t.until&&d>t.until)return false
@@ -72,33 +76,30 @@ function ranges(db,d,skipID){
  }
  return a.sort((a,b)=>a[0]-b[0])
 }
-function axis(db,dates){
- const covered=Array(1440).fill(false)
- if(db.prefs.fold)for(let [a,b] of db.prefs.folds){
-  let x=minute(a),y=minute(b)
-  if(x>y){covered.fill(true,x);covered.fill(true,0,y)}
-  else covered.fill(true,x,y)
+function axis(db,dates,pointsPerHour=112){
+ const busy=[];
+ for(const d of dates){
+  for(const [a,b,t] of ranges(db,d))if(t.time)busy.push([a,b]);
+  if(db.prefs.activity&&db.prefs.overlay!=='仅计划')for(const row of db.usage)if(row.date===d)busy.push([row.start,row.end]);
  }
- for(let d of dates) {
-  for(let [a,b,t] of ranges(db,d))if(t.time)covered.fill(false,a,b)
-  if(db.prefs.activity&&db.prefs.overlay!=='仅计划')for(let r of db.usage)if(r.date===d)covered.fill(false,r.start,r.end)
- }
- const gaps=[];let i=0
- while(i<1440){if(!covered[i]){i++;continue}let j=i;while(covered[j])j++;if(j-i>=30)gaps.push([i,j]);i=j}
- const y=m=>m-gaps.reduce((n,[a,b])=>n+Math.max(0,Math.min(1,(m-a)/(b-a)))*(b-a-18),0)
- function from(p){for(let m=0;m<1440;m++)if(y(m)>=p)return m;return 1439}
- return {y,from,gaps}
+ busy.push(...(db.prefs.expandedFolds||[]));
+ const gaps=DesktopRules.fold(db.prefs.folds.map(([a,b])=>[minute(a),minute(b)]),busy,db.prefs.fold);
+ const scale=Math.max(30,pointsPerHour)/60,bands=[];let savings=0;
+ for(const [a,b] of gaps){const original=(b-a)*scale,h=Math.min(28,original*.56);bands.push({a,b,y:a*scale-savings,h,saving:original-h});savings+=original-h}
+ const y=m=>{
+  let offset=0;
+  for(const band of bands){if(m<=band.a)break;if(m<band.b)return band.y+(m-band.a)/(band.b-band.a)*band.h;offset+=band.saving}
+  return m*scale-offset;
+ };
+ const from=p=>{
+  let offset=0;
+  for(const b of bands){if(p<b.y)break;if(p<b.y+b.h)return null;offset+=b.saving}
+  return Math.min(1440,(p+offset)/scale);
+ };
+ return {y,from,gaps,bands,height:1440*scale-savings,pointsPerHour};
 }
-function goalLines(s=''){
- let list=[],order=0
- for(let v of s.split(/[；;\n]+|[，,。](?=(?:\d{4}年)?\d{1,2}月|第[一二三四五六七八九十\d]+阶段|后续|.{0,8}完成后)/).map(v=>v.trim()).filter(Boolean)){
-  let m=v.match(/(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})?/),n=v.match(/第([一二三四五六七八九十\d]+)阶段/)
-  if(!m&&!n&&list.length&&/^(后续|随后|然后|之后|.{0,8}完成后|收尾后)/.test(v)){list.at(-1).text.push(v);continue}
-  let rank=m?+(String(m[1]||'0000')+pad(m[2])+pad(m[3]||0)):n?1e8+(+n[1]||'一二三四五六七八九十'.indexOf(n[1])):2e8
-  list.push({rank,text:[v],order:order++})
- }
- return list.sort((a,b)=>a.rank-b.rank||a.order-b.order).flatMap(r=>r.text)
-}
+function goalRows(s=''){return (typeof module!=='undefined'?require('./goals.js'):GoalLines).rows(s)}
+function goalLines(s=''){return goalRows(s).map(x=>x.raw)}
 function countdown(row,today){
  let dt=row.date
  if(row.yearly){dt=today.slice(0,4)+dt.slice(4);if(dt<today)dt=String(+today.slice(0,4)+1)+dt.slice(4)}
@@ -126,29 +127,8 @@ function schedule(db,today,from=0,maxTasks=8,span=3){
  }
  return result
 }
-function progress(db,today){
- const start=monday(today),plan=Array.from({length:5},()=>Array(7).fill(false)),p=db.prefs
- const matrix=Array.from({length:5},()=>Array(7).fill(0))
- for(let j=0;j<7;j++){
-  const d=shift(start,j),logs=db.logs.filter(x=>x.date===d)
-  let sum=k=>logs.filter(x=>x.kind===k).reduce((a,x)=>a+(x.qty||1),0)
-  for(let t of db.tasks){
-   let domain=t.domain??0
-   if(t.done?.includes(d))matrix[domain][j]=1
-   else if(occurs(t,d)&&!completed(t,d))plan[domain][j]=true
-   if([0,4].includes(domain)&&t.steps?.some(x=>x.date===d))matrix[domain][j]+=0.5
-  }
-  for(let log of logs)if(log.domain!=null)matrix[log.domain][j]+=1
-  matrix[0][j]+=sum('progress')+Math.min(0.5,sum('researchFocus')/50)
-  matrix[1][j]+=sum('sport')+(sum('move')+sum('stretch'))/p.move
-  matrix[2][j]+=([Math.min(1,sum('water')/p.water),...['face','posture','eye','smile'].map(k=>+!!sum(k))].reduce((a,b)=>a+b,0))/p.careKinds
-  matrix[3][j]+=sum('joy')+(sum('breath')+sum('rest'))/2
-  matrix[4][j]+=sum('read')+Math.min(2,sum('news'))/4
-  for(let x of matrix)x[j]=Math.min(1,x[j])
- }
- let scores=matrix.map((row,i)=>p.goals[i]?Math.min(20,20*row.reduce((a,b)=>a+b,0)/p.goals[i]):0)
- return {scores,plan,matrix,total:scores.reduce((x,y)=>x+y,0),cap:p.goals.filter(Boolean).length*20}
-}
+function progress(db,today){return DesktopRules.weekProgress(db,today,{monday,shift,completed,occurs})}
+
 function spans(rows,d){
  // Smooth brief app switches into 5-minute majority buckets; never bridge unobserved gaps.
  const bins=new Map()
@@ -182,6 +162,6 @@ function summary(db,evening,now=new Date()){
  if(p.news&&!evening)parts['资讯']=db.news.filter(x=>!db.newsRead.includes(x.url)).slice(0,p.readLimit).map(x=>x.title+'。').join('')
  return (evening?['回顾','日程','待办','天气','下一步']:p.briefOrder).map(k=>parts[k]).filter(Boolean)
 }
-return {defaults,model,uid,pad,hh,minute,day,date,days,shift,monday,domains,names,cats,themes,colors,classify,occurs,completed,on,ranges,axis,goalLines,countdown,schedule,progress,spans,summary}
+return {defaults,model,uid,pad,hh,minute,day,date,days,shift,monday,domains,names,cats,themes,colors,classify,occurs,completed,on,ranges,axis,goalRows,goalLines,countdown,schedule,progress,spans,summary}
 })()
 if(typeof module!=='undefined')module.exports=Whale

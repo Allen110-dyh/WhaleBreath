@@ -14,6 +14,9 @@ var pet overlayPlane
 var coat, petRow, petX, petY int
 var petStarted, playUntil time.Time
 var petSheet *image.RGBA
+var sheetRow int
+var petTools uintptr
+var petRate int
 var pressed, dragging bool
 var origin point
 var oldX, oldY int
@@ -73,6 +76,11 @@ func paintSlice(p *overlayPlane, img *image.RGBA, x0, y0, width, height int, fli
 	}
 }
 func hidePet() {
+	if petTools != 0 {
+		call("DestroyWindow", petTools)
+		petTools = 0
+	}
+	petRate = 0
 	if pet.window != 0 {
 		call("KillTimer", mainWindow, 3)
 		pet.release()
@@ -83,7 +91,7 @@ func hidePet() {
 }
 func currentPet() int {
 	if prefs.Theme == 5 {
-		return 0
+		return max(0, min(4, prefs.CatCoat))
 	}
 	return prefs.Theme
 }
@@ -95,13 +103,13 @@ func updatePet() {
 		hidePet()
 		return
 	}
-	size := max(60, min(prefs.PetSize, 155))
+	size := max(60, min(prefs.PetSize, 155)) * scale / 96
 	if pet.window != 0 && coat == currentPet() && pet.w == size*176/100 {
 		return
 	}
 	hidePet()
 	coat = currentPet()
-	petSheet = resource(fmt.Sprint("pet", coat))
+	petSheet = resource(fmt.Sprintf("pet%d_0", coat))
 	if petSheet == nil || !pet.init(size*176/100, size*160/100) {
 		hidePet()
 		return
@@ -122,7 +130,8 @@ func updatePet() {
 	}
 	petStarted = time.Now()
 	petRow = 0
-	call("SetTimer", mainWindow, 3, 80, 0)
+	sheetRow = 0
+	call("SetTimer", mainWindow, 3, 16, 0)
 	petFrame()
 }
 func petFrame() {
@@ -130,20 +139,39 @@ func petFrame() {
 		return
 	}
 	age := time.Since(petStarted).Seconds()
+	updatePetTools()
 	row := petRow
 	if prefs.Asleep {
 		row = 5
 	}
-	step := []float64{0.42, 0.16, 0.28, 0.2, 0.095, 0.38}[row]
+	if sheetRow != row {
+		petSheet = resource(fmt.Sprintf("pet%d_%d", coat, row))
+		sheetRow = row
+		if petSheet == nil {
+			return
+		}
+	}
+	rate := 16
+	if row == 0 || row == 5 {
+		rate = 50
+	}
+	if !prefs.Motion && row == 0 {
+		rate = 500
+	}
+	if rate != petRate {
+		call("SetTimer", mainWindow, 3, uintptr(rate), 0)
+		petRate = rate
+	}
+	step := []float64{6.4 / 64, 1.28 / 64, 2.24 / 64, 1.6 / 64, .76 / 64, 6.4 / 64}[row]
 	i := int(age / step)
 	if row == 0 {
-		i %= 8
+		i %= 64
 		if !prefs.Motion {
 			i = 0
 		}
-	} else if i >= 8 {
+	} else if i >= 64 {
 		if row == 5 {
-			i = 7
+			i %= 64
 		} else {
 			petRow = 0
 			petStarted = time.Now()
@@ -151,7 +179,14 @@ func petFrame() {
 			i = 0
 		}
 	}
-	paintSlice(&pet, petSheet, 176*i, 160*row, 176, 160, false)
+	if sheetRow != row {
+		petSheet = resource(fmt.Sprintf("pet%d_%d", coat, row))
+		sheetRow = row
+		if petSheet == nil {
+			return
+		}
+	}
+	paintSlice(&pet, petSheet, 176*(i%8), 160*(i/8), 176, 160, false)
 	pet.draw(petX, petY)
 }
 func petCommand(label string) {
@@ -298,4 +333,25 @@ func (s *displayScene) ocean(t, progress float64) {
 		}
 		a.draw(s.x+int(xx)-a.w/2, s.y+int(yy)-a.h/2)
 	}
+}
+
+func updatePetTools() {
+	if !prefs.ShowPetTools || pet.window == 0 {
+		if petTools != 0 {
+			call("DestroyWindow", petTools)
+			petTools = 0
+		}
+		return
+	}
+	if petTools == 0 {
+		petTools = create(0, "WhaleBreath.Main", "小猫互动", 0x80000000, 0x08000080, 0, 0, 238, 36, 0)
+		for i, label := range []string{"摸摸", "喂鱼", "玩球", "换猫", "隐藏"} {
+			create(petTools, "BUTTON", label, child|tab, 0, 3+i*46, 3, 44, 28, 950+i)
+		}
+	}
+	y := petY - 39
+	if y < 0 {
+		y = petY + pet.h + 3
+	}
+	call("SetWindowPos", petTools, ^uintptr(0), uintptr(max(0, petX+pet.w/2-119)), uintptr(y), 0, 0, 0x53)
 }

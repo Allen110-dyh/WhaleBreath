@@ -22,14 +22,15 @@ import ImageIO
    }}
   }
   for(i,c) in CatCoat.allCases.enumerated(){
-   make("pet\(i)",1408,960){g in
-    for(row,act) in [CatAction.idle,.stroke,.treat,.paw,.meow,.sleep].enumerated(){
+   for(row,act) in [CatAction.idle,.stroke,.treat,.paw,.meow,.sleep].enumerated(){
+    make("pet\(i)_\(row)",1408,1280){g in
      var p=CatMotion();p.coat=c
      if row>0{p.perform(act)}
-     for f in 0..<8 {
-      let dt=[0.40,0.16,0.28,0.2,0.095,0.38][row]
-      for _ in 0..<6{p.advance(dt/6)}
-      draw(g,p,f*176+2,960-row*160,0.8)
+     if row==5{p.advance(3)}
+     for frame in 0..<64{
+      let total=[6.4,1.28,2.24,1.6,0.76,6.4][row]
+      p.advance(total/64)
+      draw(g,p,frame%8*176+2,1280-(frame/8)*160,0.8)
      }
     }
    }

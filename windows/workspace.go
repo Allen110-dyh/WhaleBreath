@@ -15,22 +15,41 @@ type Message struct {
 }
 type Args struct {
 	Text, Query, Provider, Endpoint, Model, Key, Voice, City, URL, Kind string
+	App                                                                 string
+	Work                                                                int
 	Enabled                                                             bool
 	History                                                             []map[string]string
+	Protocol                                                            string
+	Options                                                             map[string]string
+	Instructions                                                        string
+	Input                                                               []map[string]any
+	Tools                                                               []map[string]any
+	Parts                                                               []string
 }
 type Settings struct {
-	Intervals                                                                                                     map[string]int
-	KeepVideo                                                                                                     bool
-	NudgeLimit                                                                                                    int
-	Tone, Terms                                                                                                   string
-	Work, Rest, Away, Grace, Focus, Pause, Theme, PetSize, CatVolume, Volume, PauseSeconds, Sensitivity, Exercise int
-	PetX, PetY                                                                                                    *int
-	QuietTo                                                                                                       int64
-	Speed                                                                                                         float64
-	AutoReset, AutoReturn, Motion, Chime, PetSound, Asleep, Speak, CareSpeak, Attention, Activity, Watch, Reply   bool
-	Pet, BreakMode, Mode, RecordKey, PaletteKey, Voice, Engine, Region, Care, Noise, Learn                        string
-	Rules                                                                                                         map[string]string
-	Exclude                                                                                                       []string
+	Intervals                                                                                                   map[string]int
+	KeepVideo                                                                                                   bool
+	NudgeLimit                                                                                                  int
+	Armed                                                                                                       *bool
+	StartDashboard                                                                                              *bool
+	ForceBreaks, HideTaskbar, ShowPetTools, AlarmSound, GentleSound, RestEndSound, AutoAdjust                   bool
+	CatCoat, Passive                                                                                            int
+	RestBackdrop, OnFocusCommand, OffFocusCommand                                                               string
+	ModelOptions                                                                                                map[string]string
+	Protocol, SpeechProvider, SpeechEndpoint, SpeechModel, CustomVoice                                          string
+	CueVolume                                                                                                   *int
+	ModeUntil                                                                                                   int64
+	SprintUntil                                                                                                 int64
+	BargeIn, Continuous                                                                                         bool
+	Tone, Terms                                                                                                 string
+	Work, Rest, Away, Grace, Focus, Pause, Theme, PetSize, CatVolume, Volume, Sensitivity, Exercise             int
+	PetX, PetY                                                                                                  *int
+	QuietTo                                                                                                     int64
+	PauseSeconds, Speed                                                                                         float64
+	AutoReset, AutoReturn, Motion, Chime, PetSound, Asleep, Speak, CareSpeak, Attention, Activity, Watch, Reply bool
+	Pet, BreakMode, Mode, RecordKey, PaletteKey, Voice, Engine, Region, Care, Noise, Learn                      string
+	Rules                                                                                                       map[string]string
+	Exclude                                                                                                     []string
 }
 type Commit struct {
 	Revision uint64

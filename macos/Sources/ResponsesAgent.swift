@@ -29,19 +29,40 @@ struct ResponseTurn {
     var citations:[AgentReference] = []
 }
 
+private actor DiscoveredModelProtocols{
+    static let shared=DiscoveredModelProtocols()
+    private var values=[String:ModelWire]()
+    func get(_ key:String)->ModelWire?{values[key]}
+    func set(_ key:String,_ wire:ModelWire){values[key]=wire}
+}
 struct ResponsesClient {
     let transport: WhaleTransport?
     init(transport: WhaleTransport? = nil) { self.transport = transport }
 
     func turn(access: ModelAccess, instructions: String, input: [[String: Any]],
               tools: [[String: Any]], searchRequired: Bool = false) async throws -> ResponseTurn {
+        let token=access.endpoint.base.absoluteString+"|"+access.model+"|"+access.endpoint.options.sorted{$0.key<$1.key}.map{$0.key+"="+$0.value}.joined(separator:"&")
+        var selected=access
+        if access.endpoint.automatic,let known=await DiscoveredModelProtocols.shared.get(token){selected.endpoint=try access.endpoint.using(known)}
+        do{return try await requestTurn(access:selected,instructions:instructions,input:input,tools:tools,searchRequired:searchRequired)}
+        catch let error as ModelAPIError{
+            if access.endpoint.automatic,let wire=error.suggestedWire,wire != selected.endpoint.wire{
+                selected.endpoint=try access.endpoint.using(wire)
+                let result=try await requestTurn(access:selected,instructions:instructions,input:input,tools:tools,searchRequired:searchRequired)
+                await DiscoveredModelProtocols.shared.set(token,wire)
+                return result
+            }
+            throw error
+        }
+    }
+    private func requestTurn(access:ModelAccess,instructions:String,input:[[String:Any]],tools:[[String:any Sendable]],searchRequired:Bool)async throws->ResponseTurn{
         let endpoint = access.endpoint
-        if endpoint.service != .openai {
+        if endpoint.wire != .responses {
             guard ModelCatalog.validID(access.model) else{throw DeskError("请选择有效的模型。")}
             guard !searchRequired else {throw DeskError("请在设置中选择可用的联网检索服务。")}
-            return try await compatibleTurn(access:access,instructions:instructions,input:input,tools:tools)
+            return try await WireAgent(transport:transport).turn(access:access,instructions:instructions,input:input,tools:tools)
         }
-        guard ModelCatalog.validID(access.model), !access.key.isEmpty else { throw DeskError("请先连接可用的模型。") }
+        guard ModelCatalog.validID(access.model), (!access.key.isEmpty || endpoint.service.optionalKey) else { throw DeskError("请先连接可用的模型。") }
         let token = try endpoint.credential(access.key)
         var request = URLRequest(url: endpoint.url("responses"))
         request.httpMethod = "POST"
@@ -159,6 +180,10 @@ enum AgentTools {
         "popup_level":value("integer","1 为轻提醒，2 为节奏卡。",optional:true)
     ])
     static let functions: [[String: any Sendable]] = [
+        function("search_public_information","检索公开资讯或论文，返回带来源的结果。搜索词只放可公开内容。",[
+            "query":string,"source":value("string","检索来源。",choices:["news","arxiv","crossref","github"])
+        ]),
+        function("read_public_reference","读取公开原文，用于核对事实或生成阅读待办。",["url":string]),
         function("upsert_project","用户交代在做的课题时逐一写入。未说明日期时起止都用 null，保留原排期。",[
             "id":optionalID,"title":string,"domain":domain,"start_date":date,"end_date":date,
             "goal":value("string","明确说出的目标",optional:true),"notes":value("string","课题进展或备注",optional:true),
@@ -813,9 +838,18 @@ private struct UnfinishedTool:Error {let detail:String}
                             }
                         }
                     }
-                    var attempt=work
-                    result=try attempt.call(name,values)
-                    work=attempt
+                    if name=="search_public_information" || name=="read_public_reference" {
+                        let found=name=="search_public_information" ?
+                            try await PublicLookup.search(values["query"] as? String ?? "",source:values["source"] as? String ?? "news"):
+                            try await PublicLookup.read(values["url"] as? String ?? "")
+                        work.trustedReferences+=found
+                        refs+=found.filter{item in !refs.contains(where:{$0.id==item.id})}
+                        result=["results":found.map{["title":$0.title,"url":$0.url.absoluteString,"text":$0.summary ?? ""]}]
+                    }else {
+                        var attempt=work
+                        result=try attempt.call(name,values)
+                        work=attempt
+                    }
                     outstanding.removeValue(forKey:failureKey)
                 } catch {
                     let detail=(error as? DeskError)?.message ?? "未能解析本次操作，请检查事项和时间。"

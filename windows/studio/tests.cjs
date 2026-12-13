@@ -10,7 +10,7 @@ assert.equal(db.prefs.work,60);assert.equal(db.tasks.length,2);assert.equal(db.p
 assert.equal(Whale.on(db,'2030-02-02').length,1)
 assert.equal(Whale.on(db,'2030-01-04').length,2)
 db.tasks.push({id:'x',date:today,time:'23:40',minutes:90,repeat:'单次',title:'整理样本'})
-const axis=Whale.axis(db,[today,'2030-01-03'])
+const axis=Whale.axis(db,[today,'2030-01-03'],60)
 assert.equal(axis.y(70),70);assert(axis.y(480)<130)
 assert.equal(Whale.ranges(db,'2030-01-03')[0][1],70)
 for(const [s,t] of [['明天下午两点到三点整理样本','14:00'],['整理样本移到明天下午四点','16:00'],['改到下午五点','17:00']]){

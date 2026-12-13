@@ -28,6 +28,17 @@ jobs:
           go vet ./...
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node studio/tests.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node ../tools/parity/check.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Test the embedded interface and interaction flows
+        run: |
+          npm ci --prefix ../tools/parity --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:WHALE_UI_OUTPUT=Join-Path $env:RUNNER_TEMP 'whaleflow-ui'
+          New-Item -ItemType Directory $env:WHALE_UI_OUTPUT -Force | Out-Null
+          node ../tools/parity/ui.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build and run isolated native UI on Windows
         run: |
           $env:CGO_ENABLED='0'
@@ -95,6 +106,14 @@ jobs:
               Start-Sleep 2
             }
           }
+      - name: Retain synthetic UI evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: WhaleFlow-UI-checks
+          path: ${{ runner.temp }}/whaleflow-ui/
+          retention-days: 2
+          if-no-files-found: ignore
       - name: Publish the tested installer as a CI artifact
         uses: actions/upload-artifact@v4
         with:

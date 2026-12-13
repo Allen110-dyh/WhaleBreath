@@ -781,6 +781,11 @@ struct LifeModelSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ViewState private var service:ModelService
     @ViewState private var base:String
+    @ViewState private var wire:ModelWire
+    @ViewState private var auth:String
+    @ViewState private var modelPath:String
+    @ViewState private var apiVersion:String
+    @ViewState private var importCatalog=false
     @ViewState private var key=""
     @ViewState private var query=""
     @ViewState private var models:[CatalogModel]=[]
@@ -795,6 +800,10 @@ struct LifeModelSheet: View {
         self.host=host
         _service=ViewState(initialValue:host.assistant.service)
         _base=ViewState(initialValue:host.settings.assistantBaseURL)
+        _wire=ViewState(initialValue:host.settings.assistantProtocol.flatMap(ModelWire.init(rawValue:)) ?? .automatic)
+        _auth=ViewState(initialValue:host.settings.assistantOptions?["auth"] ?? "automatic")
+        _modelPath=ViewState(initialValue:host.settings.assistantOptions?["models"] ?? "")
+        _apiVersion=ViewState(initialValue:host.settings.assistantOptions?["version"] ?? "")
     }
     private var filtered:[CatalogModel] {
         if query.isEmpty{return models}
@@ -806,10 +815,26 @@ struct LifeModelSheet: View {
         return VStack(alignment:.leading,spacing:12) {
             Text("选择对话模型").font(.title2.bold())
             Picker("服务商",selection:$service){ForEach(ModelService.allCases,id:\.self){Text($0.title).tag($0)}}
-                .onChange(of:service){_,_ in key="";reset()}.disabled(busy)
+                .onChange(of:service){_,_ in
+                    let saved=host.settings.assistantConnections?[service.rawValue] ?? [:]
+                    if service == .custom{base=saved["base"] ?? ""}
+                    key="";wire=saved["wire"].flatMap(ModelWire.init(rawValue:)) ?? .automatic
+                    auth=saved["auth"] ?? "automatic";modelPath=saved["models"] ?? "";apiVersion=saved["version"] ?? ""
+                    reset()
+                }.disabled(busy)
+            Picker("接口协议",selection:$wire){ForEach(ModelWire.allCases,id:\.self){Text($0.title).tag($0)}}
+                .onChange(of:wire){_,_ in reset()}.disabled(busy)
             if service == .custom {
                 TextField("API 基础地址",text:$base).disabled(busy)
                     .onChange(of:base){_,_ in key="";reset(auto:false)}
+            }
+            DisclosureGroup("高级连接选项"){
+                Picker("鉴权方式",selection:$auth){
+                    Text("自动").tag("automatic");Text("Bearer").tag("bearer");Text("API-Key").tag("api-key")
+                    Text("X-API-Key").tag("x-api-key");Text("X-Goog-API-Key").tag("x-goog-api-key");Text("无鉴权").tag("none")
+                }
+                TextField("模型目录地址（可选，同一服务）",text:$modelPath)
+                TextField("API 版本参数（可选）",text:$apiVersion)
             }
             if service != .ollama {
                 SecureField("API 密钥，留空沿用已保存的密钥",text:$key)
@@ -821,6 +846,7 @@ struct LifeModelSheet: View {
                 TextField("搜索模型名称或 ID",text:$query).textFieldStyle(.roundedBorder)
                 if loading {ProgressView().controlSize(.small)}
                 Button("刷新列表"){catalog(refresh:true)}.disabled(busy || loading)
+                Button("导入目录"){importCatalog=true}.disabled(busy)
             }
             ScrollView {
                 LazyVStack(spacing:3) {
@@ -866,8 +892,25 @@ struct LifeModelSheet: View {
             }
         }.padding(22).frame(width:554)
             .onAppear{reset()}.onDisappear{cancelListing()}
+            .fileImporter(isPresented:$importCatalog,allowedContentTypes:[.json]){outcome in
+                Task {
+                    do {
+                        let url=try outcome.get()
+                        cancelListing();let token=requestID
+                        let rows=try await Task.detached(priority:.utility) {
+                            let allowed=url.startAccessingSecurityScopedResource()
+                            defer{if allowed{url.stopAccessingSecurityScopedResource()}}
+                            let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0
+                            guard size<=12*1024*1024 else{throw DeskError("模型目录文件过大。")}
+                            return try ModelCatalog.snapshot(Data(contentsOf:url,options:.mappedIfSafe))
+                        }.value
+                        guard token==requestID else{return}
+                        models=rows;selection=rows.first?.id ?? "";status="已导入 "+String(rows.count)+" 个模型，可以从列表选择。"
+                    }catch{status=error.localizedDescription}
+                }
+            }
     }
-    private func endpoint()throws->ModelEndpoint{try ModelEndpoint(service,custom:base)}
+    private func endpoint()throws->ModelEndpoint{try ModelEndpoint(service,custom:base,wire:wire,options:["auth":auth,"models":modelPath,"version":apiVersion])}
     private func cancelListing() {
         requestID=UUID();request?.cancel();request=nil;loading=false
     }

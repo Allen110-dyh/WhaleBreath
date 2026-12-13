@@ -42,7 +42,10 @@ struct AssistantResearch {
 
     func lookup(_ query:String,provider:BriefSearchProvider,access:ModelAccess?,local:[WorkspaceHit]) async throws ->ResearchAnswer {
         guard !AssistantPrivacy.containsSecret(query),!query.isEmpty else {throw DeskError("请给一个可公开检索的主题。")}
-        if provider == .rss || access==nil {
+        if provider == .rss || access==nil || access?.endpoint.wire != .responses {
+            if let rows=try? await PublicLookup.search(query,source:query.contains("论文") || query.contains("文献") ? "crossref":"news"),!rows.isEmpty {
+                return ResearchAnswer(text:Self.lines(rows),references:rows)
+            }
             let refs=local.compactMap{ hit -> AgentReference? in
                 guard let url=hit.link,AgentReference.safeURL(url.absoluteString) != nil else{return nil}
                 return AgentReference(url:url,title:hit.title,summary:hit.detail)

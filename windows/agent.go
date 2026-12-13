@@ -83,13 +83,38 @@ func do(ctx context.Context, addr string, body []byte, headers map[string]string
 		}
 		return nil
 	}}
-	resp, e := c.Do(req)
+	var resp *http.Response
+	var e error
+	for attempt := 0; attempt < 3; attempt++ {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		attemptReq := req.Clone(ctx)
+		if req.GetBody != nil {
+			attemptReq.Body, e = req.GetBody()
+			if e != nil {
+				return nil, e
+			}
+		}
+		resp, e = c.Do(attemptReq)
+		if e == nil {
+			break
+		}
+		if attempt < 2 {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(time.Duration(attempt+1) * 400 * time.Millisecond):
+			}
+		}
+	}
 	if e != nil {
 		return nil, errors.New("连接失败，请检查网络、地址和服务状态")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("服务返回 %d，请检查凭据、额度和模型", resp.StatusCode)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 128<<10))
+		return nil, modelError(resp.StatusCode, body)
 	}
 	b, e := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if int64(len(b)) > limit {
@@ -98,23 +123,40 @@ func do(ctx context.Context, addr string, body []byte, headers map[string]string
 	return b, e
 }
 func language(ctx context.Context, x Args, key string, list bool) (any, error) {
-	base, e := endpoint(x.Provider, x.Endpoint)
+	if list {
+		return modelList(ctx, x, key)
+	}
+	baseOverride, wireOverride, epErr := resolveEndpoint(x.Provider, x.Endpoint, x.Protocol)
+	if epErr != nil {
+		return nil, epErr
+	}
+	if wireOverride == "gemini" {
+		return geminiText(ctx, x, key)
+	}
+	if len(x.History) < 2 {
+		return nil, errors.New("请提供对话内容")
+	}
+	if wireOverride == "responses" {
+		x.Instructions = x.History[0]["content"]
+		for _, m := range x.History[1:] {
+			x.Input = append(x.Input, map[string]any{"role": m["role"], "content": m["content"]})
+		}
+		value, e := agentTurn(ctx, x, key)
+		if e != nil {
+			return nil, e
+		}
+		return value.(AgentReply).Reply, nil
+	}
+
+	base, e := baseOverride, error(nil)
 	if e != nil {
 		return nil, e
 	}
 	if key == "" && x.Provider != "Ollama" && x.Provider != "自定义" {
 		return nil, errors.New("请先配置该服务的密钥")
 	}
-	h := map[string]string{"Content-Type": "application/json"}
-	if key != "" {
-		h["Authorization"] = "Bearer " + strings.TrimSpace(key)
-	}
-	claude := x.Provider == "Anthropic"
-	if claude {
-		delete(h, "Authorization")
-		h["x-api-key"] = strings.TrimSpace(key)
-		h["anthropic-version"] = "2023-06-01"
-	}
+	h := modelHeaders(x, wireOverride, key)
+	claude := wireOverride == "anthropic"
 	path := "/models"
 	var b []byte
 	if !list {
@@ -131,7 +173,7 @@ func language(ctx context.Context, x Args, key string, list bool) (any, error) {
 		}
 		b, _ = json.Marshal(payload)
 	}
-	buf, e := do(ctx, base+path, b, h, strings.HasPrefix(base, "http://"), 4<<20)
+	buf, e := do(ctx, modelURL(base, path, x.Options), b, h, strings.HasPrefix(base, "http://"), 4<<20)
 	if e != nil {
 		return nil, e
 	}
@@ -156,8 +198,8 @@ func language(ctx context.Context, x Args, key string, list bool) (any, error) {
 		sort.Strings(items)
 		return items, nil
 	}
-	if len(res.Choices) > 0 && res.Choices[0].Message.Content != "" {
-		return res.Choices[0].Message.Content, nil
+	if len(res.Choices) > 0 && contentText(res.Choices[0].Message.Content) != "" {
+		return contentText(res.Choices[0].Message.Content), nil
 	}
 	if len(res.Content) > 0 {
 		return res.Content[0].Text, nil
@@ -247,10 +289,15 @@ func getJSON(ctx context.Context, addr string, out any, local bool) error {
 	return json.Unmarshal(b, out)
 }
 func query(op string, x Args, key string) (any, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 66*time.Second)
+	return queryContext(context.Background(), op, x, key)
+}
+func queryContext(parent context.Context, op string, x Args, key string) (any, error) {
+	ctx, cancel := context.WithTimeout(parent, 66*time.Second)
 	defer cancel()
 	q := url.QueryEscape(x.Query)
 	switch op {
+	case "agent":
+		return agentTurn(ctx, x, key)
 	case "models", "chat":
 		return language(ctx, x, key, op == "models")
 	case "weather":
@@ -320,6 +367,24 @@ func query(op string, x Args, key string) (any, error) {
 			return nil, e
 		}
 		return parseArticles(b, true)
+	case "reference":
+		if !validLink(x.URL) {
+			return nil, errors.New("需要公开 HTTPS 原文地址")
+		}
+		b, e := do(ctx, x.URL, nil, nil, false, 2<<20)
+		if e != nil {
+			return nil, e
+		}
+		raw := string(b)
+		title := "原文"
+		if m := regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`).FindStringSubmatch(raw); len(m) > 1 {
+			title = cleanText(m[1], 160)
+		}
+		raw = regexp.MustCompile(`(?is)<(script|style|nav|footer|aside)[^>]*>.*?</(?:script|style|nav|footer|aside)>`).ReplaceAllString(raw, " ")
+		if m := regexp.MustCompile(`(?is)<(?:article|main)[^>]*>(.*?)</(?:article|main)>`).FindStringSubmatch(raw); len(m) > 1 {
+			raw = m[1]
+		}
+		return Article{Title: title, Text: cleanText(raw, 6000), Link: x.URL, Source: "原文"}, nil
 	case "research":
 		rows := []Article{}
 		switch x.Kind {

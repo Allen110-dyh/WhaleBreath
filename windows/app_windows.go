@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"embed"
 	"encoding/base64"
@@ -32,6 +33,9 @@ var taskbar uint32
 var revision uint64
 var lastDoc json.RawMessage
 var prefs Settings
+var contextCycle, cycleLimit int
+var contextHint, contextLabel, contextApp string
+var chatJobs = map[int]context.CancelFunc{}
 var auth string
 var started time.Time
 var workQueue = make(chan func(), 128)
@@ -78,13 +82,24 @@ func fail(s string) {
 func desktopDocument() string {
 	b, _ := content.ReadFile("desktop/shell.html")
 	r := string(b)
-	for _, name := range []string{"ui.css", "core.js", "assistant.js", "ui.js", "flow.js"} {
+	for _, name := range []string{"ui.css", "contract.js", "rules.js", "goals.js", "core.js", "learning.js", "brief.js", "tools.js", "automation.js", "assistant.js", "ui.js", "flow.js", "experience.js", "experience-ui.js"} {
 		x, err := content.ReadFile("desktop/" + name)
 		if err != nil {
 			panic(err)
 		}
 		r = strings.ReplaceAll(r, "{{"+name+"}}", string(x))
 	}
+	art := map[string]string{}
+	entries, _ := content.ReadDir("desktop/art")
+	for _, f := range entries {
+		if (strings.HasPrefix(f.Name(), "theme") || strings.HasPrefix(f.Name(), "scene") || strings.HasPrefix(f.Name(), "avatar")) && strings.HasSuffix(f.Name(), ".png") {
+			if data, e := content.ReadFile("desktop/art/" + f.Name()); e == nil {
+				art[strings.TrimSuffix(f.Name(), ".png")] = "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
+			}
+		}
+	}
+	bytes, _ := json.Marshal(art)
+	r = strings.ReplaceAll(r, "{{artwork}}", string(bytes))
 	for _, n := range []string{"logo", "faces", "whale"} {
 		x, err := content.ReadFile("desktop/art/" + n + ".png")
 		if err != nil {
@@ -126,6 +141,8 @@ func boot() {
 		return
 	}
 	view = v
+	configureRaster(v, mainWindow)
+	v.SetBackgroundColour(0, 0, 0, 0)
 	if settings, e := v.GetSettings(); e == nil {
 		settings.PutAreDevToolsEnabled(false)
 		settings.PutAreDefaultContextMenusEnabled(false)
@@ -141,7 +158,11 @@ func route(m Message) {
 		if len(lastDoc) == 0 {
 			legacy := data
 			legacy.ProtectedKey = ""
-			doc = legacy
+			if _, e := os.Stat(filepath.Join(dir, "plan.json")); os.IsNotExist(e) {
+				doc = map[string]any{}
+			} else {
+				doc = legacy
+			}
 		}
 		reply(m.ID, map[string]any{"state": doc, "revision": revision, "testing": testMode, "keys": keyStore.list()}, nil)
 		return
@@ -174,6 +195,13 @@ func route(m Message) {
 		result = revision
 		lastDoc = req.State
 		applyPrefs(p)
+	case "behaviorProfile":
+		if x.Work >= 5 && x.Work <= prefs.Work {
+			contextCycle = x.Work
+		}
+		contextHint = x.Text
+		contextLabel = x.Kind
+		contextApp = x.App
 	case "live":
 		var p Settings
 		if json.Unmarshal(m.Arg, &p) == nil && p.Work > 0 {
@@ -197,15 +225,23 @@ func route(m Message) {
 				show(postponeBtn, true)
 			}
 		}
+	case "appearance":
+		var dark int32
+		if x.Enabled {
+			dark = 1
+		}
+		syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute").Call(mainWindow, 20, ptr(&dark), 4)
 	case "clipboard":
 		err = clipboard(x.Text)
 	case "rest":
 		action(901)
+		showRestViews()
 	case "skip":
 		action(911)
 	case "later":
 		action(910)
 	case "finish":
+		closeRestViews()
 		if !rhythm.Until.IsZero() {
 			rhythm = Rhythm{Last: time.Now()}
 			show(popup, false)
@@ -232,13 +268,29 @@ func route(m Message) {
 	case "stopSpeech":
 		stopSpeech()
 	case "speak":
-		if !silent() {
-			speak(x.Text, x.Voice)
+		if silent() || prefs.Volume <= 0 {
+			push("speaking", false)
+		} else {
+			speakParts(x.Text, x.Voice, x.Parts, x.Kind == "reply")
 		}
 	case "voiceControl":
 		voiceControl(x.Text)
 	case "exit":
 		action(903)
+	case "focusAction":
+		path := prefs.OnFocusCommand
+		if x.Text == "off" {
+			path = prefs.OffFocusCommand
+		}
+		if path != "" {
+			info, e := os.Stat(path)
+			ext := strings.ToLower(filepath.Ext(path))
+			if e != nil || !info.Mode().IsRegular() || !filepath.IsAbs(path) || strings.HasPrefix(path, "\\\\") || (ext != ".exe" && ext != ".lnk") {
+				err = errors.New("请选择存在的本机程序或快捷方式")
+			} else {
+				openLocal(path)
+			}
+		}
 	case "autostart":
 		err = loginItem(x.Enabled)
 	case "chooseFolder":
@@ -275,18 +327,45 @@ func route(m Message) {
 			} else {
 				fmt.Println("NO TRAY in service session")
 			}
+			oldUntil := rhythm.Until
+			rhythm.Until = time.Now().Add(2 * time.Minute)
+			openRestViews(true)
+			if len(restingViews) == 0 {
+				fail("rest view was not created")
+			}
+			for _, r := range restingViews {
+				if r.view == nil || call("IsWindowVisible", r.window) == 0 {
+					fail("rest view not visible")
+				}
+			}
+			closeRestViews()
+			rhythm.Until = oldUntil
+			fmt.Println("PASS full-screen rest windows open and close")
 			fmt.Println("PASS native UI, persistence, settings, DPAPI, tray resources")
 			action(903)
 		}
-	case "models", "chat", "feed", "weather", "watch", "search", "research", "workouts":
+	case "cancelAgent":
+		for id, cancel := range chatJobs {
+			cancel()
+			delete(chatJobs, id)
+		}
+	case "models", "chat", "agent", "feed", "weather", "watch", "search", "research", "reference", "workouts":
 		k := x.Key
-		if k == "" && (m.Op == "chat" || m.Op == "models") {
+		if k == "" && (m.Op == "chat" || m.Op == "models" || m.Op == "agent") {
 			k, err = keyStore.read(x.Provider, x.Endpoint)
 		}
 		if err != nil {
 			break
 		}
-		go func() { val, e := query(m.Op, x, k); dispatch(func() { reply(m.ID, val, e) }) }()
+		ctx, cancel := context.WithCancel(context.Background())
+		if m.Op == "agent" {
+			chatJobs[m.ID] = cancel
+		}
+		go func() {
+			defer cancel()
+			val, e := queryContext(ctx, m.Op, x, k)
+			dispatch(func() { delete(chatJobs, m.ID); reply(m.ID, val, e) })
+		}()
 		return
 	default:
 		err = errors.New("不支持的操作")
@@ -301,7 +380,30 @@ func applyPrefs(p Settings) {
 	if prefs.PetX != nil && p.PetX == nil {
 		hidePet()
 	}
+	if prefs.Work != p.Work {
+		cycleLimit = 0
+	}
 	prefs = p
+	if mainWindow != 0 {
+		long := -20
+		style := call("GetWindowLongPtrW", mainWindow, u(long))
+		next := style
+		if p.HideTaskbar {
+			next = (style &^ 0x40000) | 0x80
+		} else {
+			next = (style &^ 0x80) | 0x40000
+		}
+		if next != style {
+			visible := call("IsWindowVisible", mainWindow) != 0
+			if visible {
+				show(mainWindow, false)
+			}
+			call("SetWindowLongPtrW", mainWindow, u(long), next)
+			if visible {
+				call("ShowWindow", mainWindow, 8)
+			}
+		}
+	}
 	data.Work = p.Work
 	data.Rest = p.Rest
 	data.Voice = p.Chime
@@ -402,9 +504,24 @@ func notify(text string, forBreak bool) {
 func action(id int) {
 	now := time.Now()
 	switch id {
+	case 950:
+		petCommand("抚摸")
+	case 951:
+		petCommand("投喂")
+	case 952:
+		petCommand("玩球")
+	case 953:
+		if petTools != 0 {
+			var p point
+			call("GetCursorPos", ptr(&p))
+			petMessage(0x205)
+		}
+	case 954:
+		push("petChange", map[string]any{"pet": "隐藏"})
 	case 900:
 		restore()
 	case 901:
+		closeRestViews()
 		stopYarn()
 		rhythm.rest(now, data.Rest)
 		popupBreak = false
@@ -422,10 +539,14 @@ func action(id int) {
 		if prefs.CareSpeak && !silent() {
 			speak(restText, "")
 		}
+		if prefs.ForceBreaks || prefs.BreakMode == "自动休息" {
+			showRestViews()
+		}
 		push("event", "rest")
 	case 902:
 		push("event", "water")
 	case 903:
+		closeRestViews()
 		call("DestroyWindow", mainWindow)
 	case 904:
 		if err := toggleRecording("manual"); err != nil {
@@ -451,6 +572,7 @@ func action(id int) {
 			popupBreak = false
 		}
 	case 911:
+		closeRestViews()
 		if rhythm.Prompt {
 			stopYarn()
 			rhythm = Rhythm{Last: now}
@@ -479,6 +601,9 @@ func action(id int) {
 	}
 }
 func procedure(h uintptr, m uint32, a, b uintptr) uintptr {
+	if dpiMessage(h, m, a, b) {
+		return 0
+	}
 	if h == pet.window && h != 0 && petMessage(m) {
 		return 0
 	}
@@ -608,6 +733,7 @@ func procedure(h uintptr, m uint32, a, b uintptr) uintptr {
 }
 func main() {
 	runtime.LockOSThread()
+	prepareDPI()
 	testMode = len(os.Args) > 1 && os.Args[1] == "--self-test"
 	if !testMode && install() {
 		return
@@ -663,13 +789,17 @@ func main() {
 		return
 	}
 	font = makeFont(16, 400)
-	width := min(1260, int(call("GetSystemMetrics", 0))-32)
-	height := min(845, int(call("GetSystemMetrics", 1))-64)
+	width := min(1090, int(call("GetSystemMetrics", 0))*96/scale-32)
+	height := min(740, int(call("GetSystemMetrics", 1))*96/scale-64)
 	class := "WhaleBreath.Main"
 	if testMode {
 		class = "WhaleBreath.Test"
 	}
 	mainWindow = create(0, class, "鲸井有条", 0x2cf0000, 0, 12, 14, width, height, 0)
+	rounded, material := int32(2), int32(2)
+	dwm := syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	dwm.Call(mainWindow, 33, ptr(&rounded), 4)
+	dwm.Call(mainWindow, 38, ptr(&material), 4)
 	popup = create(0, class, "小鲸提醒", 0xcc0000, 0x80, 10, 10, 448, 195, 0)
 	noticeLabel = create(popup, "STATIC", "", child, 0, 14, 10, 406, 84, 0)
 	startBtn = create(popup, "BUTTON", "休息", child|tab, 0, 12, 101, 80, 34, 901)
@@ -691,13 +821,16 @@ func main() {
 		syscall.NewLazyDLL("wtsapi32.dll").NewProc("WTSRegisterSessionNotification").Call(mainWindow, 0)
 	}
 	started = time.Now()
+	if !testMode {
+		armNightSilence()
+	}
 	rhythm.Last = started
 	recoverCycle()
 	if call("SetTimer", mainWindow, 1, 1000, 0) == 0 {
 		fail("计时器不可用")
 		return
 	}
-	if testMode || !trayOK || len(os.Args) < 2 || os.Args[1] != "--background" {
+	if testMode || !trayOK || (prefs.StartDashboard == nil || *prefs.StartDashboard) && (len(os.Args) < 2 || os.Args[1] != "--background") {
 		show(mainWindow, true)
 	}
 	var event msg
@@ -734,7 +867,7 @@ func smoke() {
 		if !setCoat(i) {
 			panic("missing overlay artwork")
 		}
-		if i < 5 && resource(fmt.Sprint("pet", i)) == nil {
+		if i < 5 && resource(fmt.Sprintf("pet%d_0", i)) == nil {
 			panic("missing pet artwork")
 		}
 		stopYarn()

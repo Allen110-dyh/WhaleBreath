@@ -125,7 +125,8 @@ func stopYarn() {
 }
 func fullscreen() bool {
 	h := call("GetForegroundWindow")
-	if h == 0 || h == mainWindow || h == popup || h == call("GetShellWindow") || h == call("GetDesktopWindow") {
+	if h!=0&&call("GetWindowLongPtrW",h,u(-16))&0xc00000!=0{return false}
+    if h == 0 || h == mainWindow || h == popup || h == call("GetShellWindow") || h == call("GetDesktopWindow") {
 		return false
 	}
 	var rect [4]int32

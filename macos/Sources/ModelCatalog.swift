@@ -12,7 +12,7 @@ enum ModelService:String,CaseIterable {
         case .openrouter:return "OpenRouter"
         case .siliconflow:return "硅基流动 · 中国站"
         case .ollama:return "Ollama · 本机"
-        case .custom:return "其他 OpenAI 兼容服务"
+        case .custom:return "自定义模型服务"
         }
     }
     var base:String {
@@ -37,10 +37,28 @@ enum ModelService:String,CaseIterable {
     var optionalKey:Bool {self == .ollama || self == .custom}
 }
 
+enum ModelWire:String,CaseIterable,Codable {
+    case automatic, responses, chat, anthropic, gemini
+    var title:String {
+        switch self {
+        case .automatic:return "自动识别"
+        case .responses:return "OpenAI Responses"
+        case .chat:return "OpenAI Chat Completions 兼容"
+        case .anthropic:return "Anthropic Messages"
+        case .gemini:return "Gemini 原生"
+        }
+    }
+}
 struct ModelEndpoint:Equatable {
     let service:ModelService,base:URL
+    let wire:ModelWire
+    let automatic:Bool
+    let options:[String:String]
+    let catalogBase:URL
     static var openAI:Self {try! Self(.openai)}
-    init(_ service:ModelService,custom:String="")throws {
+    init(_ service:ModelService,custom:String="",wire selected:ModelWire = .automatic,options:[String:String]=[:])throws {
+        self.options=options
+        automatic=selected == .automatic
         self.service=service
         let raw=(service == .custom ? custom:service.base).trimmingCharacters(in:.whitespacesAndNewlines)
         guard !AssistantPrivacy.containsSecret(raw),var c=URLComponents(string:raw),let host=c.host,!host.isEmpty,c.user==nil,c.password==nil,
@@ -50,11 +68,20 @@ struct ModelEndpoint:Equatable {
         c.scheme=c.scheme?.lowercased();c.host=host.lowercased()
         var path=c.path
         while path.hasSuffix("/"){path.removeLast()}
-        if service == .custom && path.isEmpty {path="/v1"}
-        guard !["/models","/messages","/responses","/chat/completions"].contains(where:{path.hasSuffix($0)}),
+        var inferred:ModelWire = service == .openai ? .responses:service == .anthropic ? .anthropic:service == .gemini ? .gemini:.chat
+        for (suffix,mode) in [("/chat/completions",ModelWire.chat),("/responses",.responses),("/messages",.anthropic),("/models",.automatic)] where path.hasSuffix(suffix) {path=String(path.dropLast(suffix.count));if mode != .automatic{inferred=mode};break}
+        self.wire=selected == .automatic ? inferred:selected
+        if service == .gemini && self.wire == .chat {path="/v1beta/openai"}
+        if service == .custom && path.isEmpty {path=self.wire == .gemini ? "/v1beta":"/v1"}
+        guard
               !raw.contains(" "),c.port.map({(1...65535).contains($0)}) ?? true else{throw DeskError("请填写基础地址，例如 https://example.com/v1。")}
         c.path=path
         guard let url=c.url else{throw DeskError("API 基础地址无效。")};base=url
+        let modelPath=options["models"]?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+        let catalog=modelPath.isEmpty ? url.appendingPathComponent("models"):(modelPath.hasPrefix("http") ? URL(string:modelPath):url.appendingPathComponent(modelPath.trimmingCharacters(in:CharacterSet(charactersIn:"/"))))
+        guard !AssistantPrivacy.containsSecret(modelPath),let catalog,catalog.scheme==url.scheme,catalog.host==url.host,catalog.port==url.port,catalog.user==nil,catalog.password==nil,catalog.query==nil,catalog.fragment==nil else{throw DeskError("模型目录需属于同一个服务地址。")}
+        catalogBase=catalog
+        let version=options["version"] ?? "";guard !AssistantPrivacy.containsSecret(version),version.isEmpty || version.range(of:"^[A-Za-z0-9._-]{1,64}$",options:.regularExpression) != nil else{throw DeskError("API 版本参数格式无效。")}
     }
     static func isLoopback(_ host:String)->Bool {["localhost","127.0.0.1","::1","[::1]"].contains(host.lowercased())}
     var scope:String {
@@ -62,28 +89,39 @@ struct ModelEndpoint:Equatable {
         let hash=SHA256.hash(data:Data(base.absoluteString.utf8)).map{String(format:"%02x",$0)}.joined()
         return "custom."+hash
     }
+    func using(_ wire:ModelWire)throws->Self {try Self(service,custom:base.absoluteString,wire:wire,options:options)}
     var title:String {service == .custom ? (base.host ?? service.title):service.title}
-    func url(_ operation:String)->URL {base.appendingPathComponent(operation)}
+    var catalogID:String {scope+"|"+wire.rawValue+"|"+options.sorted{$0.key<$1.key}.map{$0.key+"="+$0.value}.joined(separator:"&")}
+    func url(_ operation:String)->URL {
+        let raw=operation=="models" ? catalogBase:base.appendingPathComponent(operation)
+        guard let version=options["version"],!version.isEmpty else{return raw}
+        var c=URLComponents(url:raw,resolvingAgainstBaseURL:false)!;c.queryItems=[URLQueryItem(name:"api-version",value:version)];return c.url!
+    }
     func allows(_ r:URLRequest)->Bool {
         guard let u=r.url,var c=URLComponents(url:u,resolvingAgainstBaseURL:false) else{return false}
         let query=c.queryItems ?? [];c.query=nil
         let method=r.httpMethod ?? "GET"
-        if method=="GET",c.url==url("models") {
-            return query.allSatisfy{["limit","after_id","after","pageToken","pageSize","output_modalities","sub_type"].contains($0.name)}
+        var selected=URLComponents(url:url("models"),resolvingAgainstBaseURL:false)!;selected.query=nil
+        if method=="GET",c.url==selected.url {
+            return query.allSatisfy{($0.name=="api-version" && $0.value==options["version"]) || ["limit","after_id","after","pageToken","pageSize","output_modalities","sub_type"].contains($0.name)}
         }
-        guard method=="POST",query.isEmpty else{return false}
-        if service == .anthropic {return u==url("messages")}
-        if service == .gemini {
+        guard method=="POST",query.allSatisfy({$0.name=="api-version" && $0.value==options["version"]}) else{return false}
+        if wire == .anthropic {return u==url("messages")}
+        if wire == .gemini {
             let leaf=u.lastPathComponent,suffix=":generateContent"
             return leaf.hasSuffix(suffix) && Self.googleID(String(leaf.dropLast(suffix.count))) && u==url("models/"+leaf)
         }
-        return u==url("chat/completions") || (service == .openai && u==url("responses"))
+        return u==url("chat/completions") || (wire == .responses && u==url("responses"))
     }
     func authorize(_ request:inout URLRequest,key:String) {
-        if service == .anthropic {
+        let auth=options["auth"] ?? "automatic"
+        if auth=="none"{return}
+        if ["api-key","x-api-key","x-goog-api-key"].contains(auth){if !key.isEmpty{request.setValue(key,forHTTPHeaderField:auth)};return}
+        if auth=="bearer"{if !key.isEmpty{request.setValue("Bearer "+key,forHTTPHeaderField:"Authorization")};return}
+        if wire == .anthropic {
             request.setValue("2023-06-01",forHTTPHeaderField:"anthropic-version")
             if !key.isEmpty{request.setValue(key,forHTTPHeaderField:"x-api-key")}
-        }else if service == .gemini {if !key.isEmpty {request.setValue(key,forHTTPHeaderField:"x-goog-api-key")}}
+        }else if wire == .gemini {if !key.isEmpty {request.setValue(key,forHTTPHeaderField:"x-goog-api-key")}}
         else if service != .ollama && !key.isEmpty {request.setValue("Bearer "+key,forHTTPHeaderField:"Authorization")}
     }
     static func googleID(_ id:String)->Bool {id.range(of:#"^[A-Za-z0-9][A-Za-z0-9._-]{0,175}$"#,options:.regularExpression) != nil}
@@ -103,10 +141,11 @@ struct ModelEndpoint:Equatable {
     }
 }
 
-struct CatalogModel:Equatable {let id:String,name:String}
+struct CatalogModel:Equatable,Sendable {let id:String,name:String}
 struct ModelAPIError:LocalizedError {
     let status:Int,code:String,type:String,param:String,service:String
     let list:Bool
+    let suggestedWire:ModelWire?
     private let compatibility:Bool
     init(_ status:Int,_ body:Data,endpoint:ModelEndpoint,list:Bool=false) {
         self.status=status;service=endpoint.title;self.list=list
@@ -116,6 +155,9 @@ struct ModelAPIError:LocalizedError {
         code=(e["code"] as? String ?? detail ?? "").lowercased();type=(e["type"] as? String ?? e["status"] as? String ?? "").lowercased()
         param=(e["param"] as? String ?? "").lowercased()
         let message=(e["message"] as? String ?? "").lowercased()
+        if [400,404,422].contains(status),message.contains("responses"),message.contains("only") || message.contains("requires"){suggestedWire = .responses}
+        else if [400,404,422].contains(status),message.contains("responses"),message.contains("unsupported") || message.contains("not support"){suggestedWire = .chat}
+        else{suggestedWire=nil}
         compatibility=(status==400 || status==404 || status==422) &&
             (param.hasPrefix("text.format") || param=="response_format" || ((message.contains("not supported") || message.contains("does not support") || message.contains("unsupported")) && (message.contains("schema") || message.contains("responses") || message.contains("endpoint") || message.contains("response_format"))))
     }
@@ -147,6 +189,23 @@ struct ModelCatalog {
         if let send{return try await send(r,limit)}
         return try await AssistantHTTP.shared.modelRequest(r,endpoint:endpoint,ceiling:limit)
     }
+    static func snapshot(_ bytes:Data)throws->[CatalogModel] {
+        guard bytes.count<=12*1024*1024 else{throw DeskError("模型目录文件过大。")}
+        let raw=try JSONSerialization.jsonObject(with:bytes)
+        let dict=raw as? [String:Any]
+        let values=(dict?["data"] ?? dict?["models"] ?? dict?["model_list"] ?? raw) as? [Any] ?? []
+        var result=[String:CatalogModel]()
+        for value in values {
+            let row=value as? [String:Any] ?? [:]
+            let original=value as? String ?? row["id"] as? String ?? row["model"] as? String ?? row["name"] as? String ?? ""
+            let id=original.hasPrefix("models/") ? String(original.dropFirst(7)):original
+            guard validID(id) else{continue}
+            let name=row["display_name"] as? String ?? row["displayName"] as? String ?? id
+            result[id]=CatalogModel(id:id,name:AssistantPrivacy.containsSecret(name) ? id:String(name.prefix(120)))
+        }
+        guard !result.isEmpty else{throw DeskError("文件里没有可选择的模型目录。")}
+        return result.values.sorted{$0.id.localizedStandardCompare($1.id) == .orderedAscending}
+    }
     static func validID(_ id:String)->Bool {
         !AssistantPrivacy.containsSecret(id) && id.range(of:#"^[A-Za-z0-9][A-Za-z0-9._:/+@-]{0,254}$"#,options:.regularExpression) != nil
     }
@@ -162,9 +221,9 @@ struct ModelCatalog {
         for _ in 0..<32 {
             try Task.checkCancellation()
             var c=URLComponents(url:endpoint.url("models"),resolvingAgainstBaseURL:false)!
-            var query:[URLQueryItem]=[]
-            if endpoint.service == .anthropic {query.append(URLQueryItem(name:"limit",value:"100"))}
-            if endpoint.service == .gemini {query.append(URLQueryItem(name:"pageSize",value:"100"))}
+            var query:[URLQueryItem]=c.queryItems ?? []
+            if endpoint.wire == .anthropic {query.append(URLQueryItem(name:"limit",value:"100"))}
+            if endpoint.wire == .gemini {query.append(URLQueryItem(name:"pageSize",value:"100"))}
             if endpoint.service == .openrouter {query.append(URLQueryItem(name:"output_modalities",value:"text"))}
             if endpoint.service == .siliconflow {query.append(URLQueryItem(name:"sub_type",value:"chat"))}
             if let cursor {query.append(cursor)};if !query.isEmpty {c.queryItems=query}
@@ -172,10 +231,10 @@ struct ModelCatalog {
             let (body,status)=try await request(req,endpoint:endpoint,limit:12*1024*1024)
             guard status==200 else{throw ModelAPIError(status,body,endpoint:endpoint,list:true)}
             guard let result=(try? JSONSerialization.jsonObject(with:body)) as? [String:Any],
-                  let rows=result[endpoint.service == .gemini ? "models":"data"] as? [[String:Any]] else{throw DeskError("目录格式与此接口不匹配，请检查服务地址。")}
+                  let rows=result[endpoint.wire == .gemini ? "models":"data"] as? [[String:Any]] else{throw DeskError("目录格式与此接口不匹配，请检查服务地址。")}
             for row in rows {
                 let id:String
-                if endpoint.service == .gemini {
+                if endpoint.wire == .gemini {
                     guard let name=row["name"] as? String,name.hasPrefix("models/"),let methods=row["supportedGenerationMethods"] as? [String],methods.contains("generateContent") else{continue}
                     id=String(name.dropFirst(7));guard ModelEndpoint.googleID(id) else{continue}
                 }else{guard let name=row["id"] as? String else{continue};id=name}
@@ -186,7 +245,7 @@ struct ModelCatalog {
             }
             let token=result["nextPageToken"] as? String ?? result["next_page_token"] as? String
             if let token,!token.isEmpty {cursor=URLQueryItem(name:"pageToken",value:token)}
-            else if result["has_more"] as? Bool==true,let id=(result["last_id"] as? String ?? rows.last?["id"] as? String) {cursor=URLQueryItem(name:endpoint.service == .anthropic ? "after_id":"after",value:id)}
+            else if result["has_more"] as? Bool==true,let id=(result["last_id"] as? String ?? rows.last?["id"] as? String) {cursor=URLQueryItem(name:endpoint.wire == .anthropic ? "after_id":"after",value:id)}
             else {
                 guard !items.isEmpty else{throw DeskError("目录已连接，当前没有可选的对话模型。请检查项目权限或本机已下载的模型。")}
                 return items.values.sorted{$0.id.localizedStandardCompare($1.id) == .orderedAscending}

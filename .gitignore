@@ -46,3 +46,8 @@ private/
 
 !windows/desktop/art/*.png
 !windows/desktop/art/*.wav
+
+!tools/parity/mac-contract.json
+!tools/parity/package.json
+!tools/parity/package-lock.json
+node_modules/

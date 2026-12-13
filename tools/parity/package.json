@@ -1,0 +1,12 @@
+{
+  "name": "whaleflow-parity-tests",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "check": "node check.cjs",
+    "ui": "node ui.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

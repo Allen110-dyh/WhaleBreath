@@ -195,3 +195,10 @@ func protect(text string, encode bool) (string, error) {
 	}
 	return string(bytes), nil
 }
+
+func openLocal(path string) {
+	v, op := w(path), w("open")
+	shell.NewProc("ShellExecuteW").Call(mainWindow, ptr(op), ptr(v), 0, 0, 1)
+	runtime.KeepAlive(v)
+	runtime.KeepAlive(op)
+}

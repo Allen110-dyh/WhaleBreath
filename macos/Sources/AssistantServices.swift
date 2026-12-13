@@ -229,7 +229,11 @@ struct ModelPlanner {
     }
 
     func textCompletion(input:[[String:String]],instructions:String,model:String,credential:String,endpoint:ModelEndpoint) async throws ->String {
-        if endpoint.service == .gemini {
+        if endpoint.wire == .responses {
+            let body:[String:Any]=["model":model,"store":false,"instructions":instructions,"input":input,"max_output_tokens":2600]
+            return try responseText(await post(body,to:"responses",endpoint:endpoint,key:credential))
+        }
+        if endpoint.wire == .gemini {
             guard ModelEndpoint.googleID(model) else{throw DeskError("请从 Gemini 模型目录重新选择。")}
             let turns=input.map{["role":$0["role"]=="assistant" ? "model":"user","parts":[["text":$0["content"] ?? ""]]] as [String:Any]}
             let body:[String:Any]=["contents":turns,"systemInstruction":["parts":[["text":instructions]]],"generationConfig":["maxOutputTokens":2600]]
@@ -238,7 +242,7 @@ struct ModelPlanner {
                   let content=candidate["content"] as? [String:Any],let parts=content["parts"] as? [[String:Any]] else{throw DeskError("Gemini 没有生成完整的文本回答。")}
             return parts.filter{$0["thought"] as? Bool != true}.compactMap{$0["text"] as? String}.joined()
         }
-        let isClaude=endpoint.service == .anthropic
+        let isClaude=endpoint.wire == .anthropic
         var body:[String:Any]=["model":model,"messages":isClaude ? input:[["role":"system","content":instructions]]+input]
         if isClaude {body["system"]=instructions;body["max_tokens"]=2600}
         else if endpoint.service == .deepseek {body["response_format"]=["type":"json_object"];body["max_tokens"]=2600}
