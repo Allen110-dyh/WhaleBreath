@@ -24,9 +24,13 @@ try {
  $asset=$spec.assets.windows_x64
  $archive=Join-Path $stage 'uv.zip'
  Invoke-WebRequest -Uri $asset.url -OutFile $archive -UseBasicParsing -TimeoutSec 150
- if((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $asset.sha256){throw 'Online voice installer checksum failed.'}
- Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $stage 'uv')
- $uv=(Get-ChildItem (Join-Path $stage 'uv') -Recurse -Filter 'uv.exe'|Select-Object -First 1).FullName
+ $hasher=[Security.Cryptography.SHA256]::Create();$source=[IO.File]::OpenRead($archive)
+ try {$digest=[BitConverter]::ToString($hasher.ComputeHash($source)).Replace('-','').ToLowerInvariant()}finally{$source.Dispose();$hasher.Dispose()}
+ if($digest -ne $asset.sha256){throw 'Online voice installer checksum failed.'}
+ Add-Type -AssemblyName System.IO.Compression.FileSystem
+ $unpacked=Join-Path $stage 'uv'
+ [IO.Compression.ZipFile]::ExtractToDirectory($archive,$unpacked)
+ $uv=@([IO.Directory]::EnumerateFiles($unpacked,'uv.exe',[IO.SearchOption]::AllDirectories))[0]
  if(!$uv){throw 'Missing online voice installer.'}
  $env:UV_NO_PROGRESS='1'
  $env:UV_CACHE_DIR=Join-Path $stage 'cache'
