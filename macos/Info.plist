@@ -3,8 +3,8 @@
 <plist version="1.0"><dict>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIdentifier</key><string>org.whalebreath.desktop</string>
-<key>CFBundleName</key><string>小鲸换气</string>
-<key>CFBundleDisplayName</key><string>小鲸换气</string>
+<key>CFBundleName</key><string>鲸井有条</string>
+<key>CFBundleDisplayName</key><string>鲸井有条</string>
 <key>CFBundleExecutable</key><string>WhaleBreath</string>
 <key>CFBundleIconFile</key><string>WhaleCompanion</string>
 <key>CFBundleShortVersionString</key><string>2.25.0</string>

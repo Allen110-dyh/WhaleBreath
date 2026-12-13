@@ -610,7 +610,7 @@ func main() {
 	if !testMode {
 		mx, e := windows.CreateMutex(nil, false, w("Local\\WhaleBreath.Desktop"))
 		if e == windows.ERROR_ALREADY_EXISTS {
-			if other := call("FindWindowW", ptr(cls), ptr(w("小鲸换气"))); other != 0 {
+			if other := call("FindWindowW", ptr(cls), ptr(w("鲸井有条"))); other != 0 {
 				call("ShowWindow", other, 9)
 				call("SetForegroundWindow", other)
 			}
@@ -663,7 +663,7 @@ func main() {
 	if testMode {
 		class = "WhaleBreath.Test"
 	}
-	mainWindow = create(0, class, "小鲸换气", 0x2cf0000, 0, 12, 14, width, height, 0)
+	mainWindow = create(0, class, "鲸井有条", 0x2cf0000, 0, 12, 14, width, height, 0)
 	popup = create(0, class, "小鲸提醒", 0xcc0000, 0x80, 10, 10, 448, 195, 0)
 	noticeLabel = create(popup, "STATIC", "", child, 0, 14, 10, 406, 84, 0)
 	startBtn = create(popup, "BUTTON", "休息", child|tab, 0, 12, 101, 80, 34, 901)

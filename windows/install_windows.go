@@ -27,7 +27,17 @@ func install() bool {
 		return true
 	}
 	ps := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-	script := "$ErrorActionPreference='Stop';$d=Join-Path ([Environment]::GetFolderPath('Programs')) 'WhaleBreath.lnk';$s=(New-Object -ComObject WScript.Shell).CreateShortcut($d);$s.TargetPath=$env:WHALE_EXE;$s.Save()"
+	script := `$ErrorActionPreference='Stop'
+$dir=[Environment]::GetFolderPath('Programs')
+$ws=New-Object -ComObject WScript.Shell
+$d=Join-Path $dir '鲸井有条.lnk'
+$s=$ws.CreateShortcut($d)
+if ((Test-Path -LiteralPath $d) -and $s.TargetPath -ne $env:WHALE_EXE) { throw 'Shortcut name in use' }
+$s.TargetPath=$env:WHALE_EXE
+$s.Description='鲸井有条 WhaleFlow'
+$s.Save()
+$old=Join-Path $dir 'WhaleBreath.lnk'
+if ((Test-Path -LiteralPath $old) -and $ws.CreateShortcut($old).TargetPath -eq $env:WHALE_EXE) { Remove-Item -LiteralPath $old }`
 	cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command", script)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	cmd.Env = append(os.Environ(), "WHALE_EXE="+dest)

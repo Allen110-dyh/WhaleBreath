@@ -1,4 +1,4 @@
-<h1 align="center">小鲸换气 WhaleBreath</h1>
+<h1 align="center">鲸井有条 WhaleFlow</h1>
 
 <p align="center">
   <strong>给懒惰的 J 人，也给想变得更强的你</strong><br>
@@ -24,7 +24,7 @@
 
 **Mac**　适用于搭载 Apple 芯片、运行 macOS 14 或更新版本的电脑。解压后，将 `WhaleBreath.app` 拖到「应用程序」，双击打开。
 
-**Windows 版**　适用于 Windows 10 / 11 x64，需 Microsoft Edge WebView2 运行时。双击安装程序即可安装到当前用户目录并启动。之后从开始菜单打开 WhaleBreath，无需安装 Go 或提供管理员权限。
+**Windows 版**　适用于 Windows 10 / 11 x64，需 Microsoft Edge WebView2 运行时。双击安装程序即可安装到当前用户目录并启动。之后从开始菜单打开「鲸井有条」，无需安装 Go 或提供管理员权限。
 
 <details>
 <summary>其他安装方式、签名与文件校验</summary>
@@ -37,7 +37,7 @@
 
 ## 先试两分钟
 
-小鲸换气能帮你安排日程，也会在久坐时提醒你起身。基础功能可离线使用，无需注册。
+鲸井有条能帮你安排日程，也会在久坐时提醒你起身。基础功能可离线使用，无需注册。
 
 1. **记一件事。** Mac 在「计划」输入“明天下午两点整理读书卡片”。Windows 同样支持这句话，也可在「今日」输入没有时间的事项，按 Ctrl + 回车记入未排期。
 2. **加一个倒数日。** 试试“读书分享会”。Mac 在「今日 → 倒数日」点「添加」，Windows 在「今日 → 倒数日」点「添加」后输入日期，例如 `2030-05-01`。

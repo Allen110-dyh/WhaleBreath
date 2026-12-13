@@ -1,10 +1,10 @@
-# 小鲸换气 · Windows 桌面版
+# 鲸井有条 · Windows 桌面版
 
 ## 安装、更新与迁移
 
 [下载 Windows x64 安装程序](https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/WhaleBreath-Setup-x64.exe)。支持 Windows 10 和 11 x64。需要 Microsoft Edge WebView2 运行时，若电脑缺少，请从[微软下载页](https://developer.microsoft.com/microsoft-edge/webview2/)安装。应用把界面和插画编译进程序，在独立桌面窗口运行。没有本地 HTTP 服务器。
 
-双击安装程序后，在开始菜单搜索 WhaleBreath。更新时先从托盘退出旧程序。保留 `%LOCALAPPDATA%\WhaleBreath` 目录。第一次启动自动读取旧版 `plan.json` 中的待办、目标、每日重复、倒数日、喝水及休息统计和服务商配置。新版写入 `workspace-v3.json`，保留旧文件用于回退。密钥只在本机用 DPAPI 保存。Mac 和 Windows 的存档相互独立。
+双击安装程序后，在开始菜单搜索「鲸井有条」。更新时先从托盘退出旧程序。保留 `%LOCALAPPDATA%\WhaleBreath` 目录。第一次启动自动读取旧版 `plan.json` 中的待办、目标、每日重复、倒数日、喝水及休息统计和服务商配置。新版写入 `workspace-v3.json`，保留旧文件用于回退。密钥只在本机用 DPAPI 保存。Mac 和 Windows 的存档相互独立。
 
 ## 日常使用
 

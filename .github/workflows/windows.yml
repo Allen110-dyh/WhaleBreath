@@ -40,6 +40,37 @@ jobs:
           $job=Start-Process .\WhaleBreath-Setup-x64.exe -ArgumentList '--self-test' -PassThru -Wait
           if ($job.ExitCode) {throw "GUI self-test failed with exit code $($job.ExitCode)"}
           Get-FileHash .\WhaleBreath-Setup-x64.exe
+      - name: Install, migrate a sample plan and reopen from the Start Menu
+        run: |
+          $env:LOCALAPPDATA=Join-Path $env:RUNNER_TEMP 'WhaleTest'
+          $data=Join-Path $env:LOCALAPPDATA 'WhaleBreath'
+          New-Item -Type Directory $data -Force | Out-Null
+          $legacy=Join-Path $data 'plan.json'
+          '{"Work":47,"Entries":[{"Kind":"待办","Title":"SampleMigration"}]}' | Set-Content $legacy -Encoding utf8NoBOM
+          $before=(Get-FileHash $legacy).Hash
+          $target=Join-Path $env:LOCALAPPDATA 'Programs\WhaleBreath\WhaleBreath.exe'
+          $link=Join-Path ([Environment]::GetFolderPath('Programs')) '鲸井有条.lnk'
+          $doc=Join-Path $data 'workspace-v3.json'
+          function Get-WhaleProcess { Get-Process WhaleBreath -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target } }
+          foreach ($launch in @('.\WhaleBreath-Setup-x64.exe',$link)) {
+            Start-Process $launch
+            try {
+              for ($i=0; $i -lt 45; $i++) {
+                Start-Sleep 1
+                $p=Get-WhaleProcess
+                if ($p.MainWindowTitle -eq '鲸井有条' -and (Test-Path $doc)) { break }
+              }
+              if (!$p -or !$p.Responding -or $p.MainWindowTitle -ne '鲸井有条') {throw 'Missing desktop window'}
+              if ((Get-FileHash $legacy).Hash -ne $before) {throw 'Legacy plan changed'}
+              $db=Get-Content $doc -Raw | ConvertFrom-Json
+              if ($db.tasks[0].title -ne 'SampleMigration' -or $db.prefs.work -ne 47) {throw 'Migration failed'}
+              if ((New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -ne $target) {throw 'Shortcut mismatch'}
+              Write-Host "PASS $launch : responsive window, plan and preferences"
+            } finally {
+              Get-WhaleProcess | Stop-Process -Force
+              Start-Sleep 2
+            }
+          }
       - name: Publish the tested installer as a CI artifact
         uses: actions/upload-artifact@v4
         with:

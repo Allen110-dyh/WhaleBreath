@@ -90,7 +90,7 @@ func textMessage(h uintptr, m uint32, text string) uintptr {
 	return r
 }
 func alert(s string) {
-	a, b := w(s), w("小鲸换气")
+	a, b := w(s), w("鲸井有条")
 	call("MessageBoxW", mainWindow, ptr(a), ptr(b), 0x40)
 	runtime.KeepAlive(a)
 	runtime.KeepAlive(b)
@@ -124,7 +124,7 @@ func makeFont(height, weight int) uintptr {
 func tray(action int) bool {
 	n := notice{Window: mainWindow, ID: 1, Flags: 7, Callback: trayEvent, Icon: icon}
 	n.Size = uint32(unsafe.Sizeof(n))
-	tip, _ := syscall.UTF16FromString("小鲸换气 · 单击打开，右键菜单")
+	tip, _ := syscall.UTF16FromString("鲸井有条 · 单击打开，右键菜单")
 	copy(n.Tip[:], tip)
 	r, _, _ := shell.NewProc("Shell_NotifyIconW").Call(u(action), ptr(&n))
 	return r != 0

@@ -34,9 +34,9 @@ import AppKit
 
     @MainActor private static func makeMainMenu(for application: NSApplication) -> NSMenu {
         let main = NSMenu()
-        let app = NSMenu(title: "小鲸换气")
-        app.addItem(withTitle: "隐藏小鲸换气", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        app.addItem(withTitle: "退出小鲸换气", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let app = NSMenu(title: "鲸井有条")
+        app.addItem(withTitle: "隐藏鲸井有条", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "退出鲸井有条", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         let edit = NSMenu(title: "编辑")
         edit.addItem(withTitle: "撤销", action: NSSelectorFromString("undo:"), keyEquivalent: "z")

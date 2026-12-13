@@ -532,10 +532,10 @@ struct RestPresentation: Equatable {
             icon.isTemplate=true
             button?.image=icon
         } else {
-            button?.image=NSImage(systemSymbolName:"water.waves",accessibilityDescription:"小鲸换气")
+            button?.image=NSImage(systemSymbolName:"water.waves",accessibilityDescription:"鲸井有条")
         }
-        button?.setAccessibilityLabel("小鲸换气")
-        button?.toolTip = "点按打开小鲸换气，右键打开快捷菜单"
+        button?.setAccessibilityLabel("鲸井有条")
+        button?.toolTip = "点按打开鲸井有条，右键打开快捷菜单"
         button?.target = self
         button?.action = #selector(statusItemClicked(_:))
         button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -580,7 +580,7 @@ struct RestPresentation: Equatable {
         if let window {target = window}
         else {
             let w=NSWindow(contentViewController:NSHostingController(rootView:LifeWorkspace(host:self).whaleAppearance(self)))
-            w.title="小鲸换气";w.useWhaleGlass(appearance:appearance);w.isReleasedWhenClosed=false;w.delegate=self
+            w.title="鲸井有条";w.useWhaleGlass(appearance:appearance);w.isReleasedWhenClosed=false;w.delegate=self
             w.setContentSize(NSSize(width:1090,height:740));w.minSize=NSSize(width:770,height:520)
             w.collectionBehavior.insert(.moveToActiveSpace)
             w.center()

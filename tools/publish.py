@@ -47,7 +47,7 @@ def publish(owner):
         probe=subprocess.run(['gh','api','repos/'+repo,'--jq','.visibility'],capture_output=True,text=True)
         if probe.returncode:
             require('404' in probe.stderr+probe.stdout,'无权读取目标仓库')
-            run('gh','repo','create',repo,'--public','--description','小鲸换气 · 本地优先的 macOS 和 Windows 计划与休息助手',show=True)
+            run('gh','repo','create',repo,'--public','--description','鲸井有条 · 本地优先的 macOS 和 Windows 计划与休息助手',show=True)
         else:
             require(probe.stdout.strip()=='public','不会改变已有私有仓库的可见性')
         refs=git(stage,'ls-remote','--heads','origin')
@@ -85,7 +85,7 @@ def publish(owner):
         if existing.returncode:
             require((DIST/'SHA256SUMS').read_bytes()==sums and
                     ''.join(sha(DIST/name)+'  '+name+'\n' for name in ASSETS).encode()==sums,'上传前校验失败')
-            run('gh','release','create',tag,'--repo',repo,'--target',commit,'--title','小鲸换气 '+tag,
+            run('gh','release','create',tag,'--repo',repo,'--target',commit,'--title','鲸井有条 '+tag,
                 '--notes','macOS 14+ Apple 芯片版和 Windows x64 预览版。安装及两端差异见 README。',
                 *[str(DIST/n) for n in names],show=True)
         dest=stage/'verify'
