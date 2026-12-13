@@ -43,3 +43,6 @@ private/
 .vscode/
 
 !windows/yarn.png
+
+!windows/desktop/art/*.png
+!windows/desktop/art/*.wav

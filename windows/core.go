@@ -189,6 +189,9 @@ func (s *State) due(now time.Time) []string {
 func quiet(now time.Time) bool { return now.Hour() < 9 }
 
 type Rhythm struct {
+	Fraction            time.Duration
+	IdleFloor, Grace    int
+	NoAutoReset         bool
 	FirstPrompt         time.Time
 	Last, Until, Snooze time.Time
 	Active, Seconds     int
@@ -200,11 +203,24 @@ func (r *Rhythm) rest(now time.Time, minutes int) {
 }
 func (r *Rhythm) later(now time.Time) {
 	r.Snooze = now.Add(5 * time.Minute)
+	if !r.FirstPrompt.IsZero() && r.Grace > 0 {
+		limit := r.FirstPrompt.Add(time.Duration(min(10, r.Grace)) * time.Minute)
+		if limit.Before(r.Snooze) {
+			r.Snooze = limit
+		}
+	}
 	r.Delayed = true
 	r.Prompt = false
 }
 func (r *Rhythm) tick(now time.Time, idle int, s *State) string {
-	elapsed := int(now.Sub(r.Last).Seconds())
+	interval := now.Sub(r.Last)
+	if interval > 0 && interval <= 10*time.Second {
+		interval += r.Fraction
+		r.Fraction = interval % time.Second
+	} else {
+		r.Fraction = 0
+	}
+	elapsed := int(interval / time.Second)
 	r.Last = now
 	if !r.Until.IsZero() {
 		if now.Before(r.Until) {
@@ -217,7 +233,7 @@ func (r *Rhythm) tick(now time.Time, idle int, s *State) string {
 		s.Days[day] = v
 		return "休息完成"
 	}
-	if idle >= s.Rest*60 || elapsed >= s.Rest*60 {
+	if !r.NoAutoReset && (idle >= max(s.Rest, r.IdleFloor)*60 || elapsed >= max(s.Rest, r.IdleFloor)*60) {
 		*r = Rhythm{Last: now}
 		return ""
 	}

@@ -1,0 +1,10 @@
+Cat Purr & Meow by Kerzoven, CC0 1.0 Universal
+https://opengameart.org/content/cat-purr-meow
+https://creativecommons.org/publicdomain/zero/1.0/
+Edited for the app: cut into short phrases, filtered, resampled, levelled and faded. No pitch shift.
+Original source file digests (SHA-256)
+3550f080882b52e236c8810a353756b2e0395fb7dadf0aeface0a06893cd181f  https://opengameart.org/sites/default/files/cat_mewfood.wav
+a58487959ee00c812f9f02ca822a668173bcf04a98c6dd98a902514a1d3994ea  https://opengameart.org/sites/default/files/cat_mewpurr.wav
+918a896111936f3f6316d1cc7fd64aa1ef0a31a4162dfcbe02c058758b0f2458  https://opengameart.org/sites/default/files/cat_mewpurr2.wav
+7f06368e25e6a7aec9b106c3e2915f236b3fa10b41781733ecc8a1866fc749b9  https://opengameart.org/sites/default/files/cat_purrsleepy_loop.wav
+7de9fed4401b677ccbf072781182857d875093a8e9b5727fc21b38028cfd5a90  https://opengameart.org/sites/default/files/cat_softmew.wav

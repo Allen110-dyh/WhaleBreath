@@ -1,0 +1,42 @@
+name: Windows desktop
+on:
+  push:
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: windows
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: windows/go.sum
+      - name: Unit tests, language and calendar checks
+        run: |
+          go test -v ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node studio/tests.cjs
+      - name: Build and run isolated native UI on Windows
+        run: |
+          $env:CGO_ENABLED='0'
+          go build -trimpath -buildvcs=false -o WhaleBreath.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\WhaleBreath.exe --self-test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go build -trimpath -buildvcs=false -ldflags="-s -w -H=windowsgui" -o WhaleBreath-Setup-x64.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $job=Start-Process .\WhaleBreath-Setup-x64.exe -ArgumentList '--self-test' -PassThru -Wait
+          if ($job.ExitCode) {throw "GUI self-test failed with exit code $($job.ExitCode)"}
+          Get-FileHash .\WhaleBreath-Setup-x64.exe

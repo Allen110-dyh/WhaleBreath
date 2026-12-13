@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -28,6 +29,26 @@ func TestSchedule(t *testing.T) {
 	next := now.AddDate(0, 0, 1)
 	if len(s.due(next)) != 2 || len(s.list("今日", next)) != 2 {
 		t.Fatal("repeat")
+	}
+}
+
+func TestDelayedClock(t *testing.T) {
+	r := Rhythm{Last: example()}
+	s := defaults()
+	now := example()
+	for i := 0; i < 60; i++ {
+		now = now.Add(990 * time.Millisecond)
+		r.tick(now, 0, &s)
+	}
+	if r.Active != 59 {
+		t.Fatal(r.Active)
+	}
+	r.Grace = 2
+	r.FirstPrompt = now
+	r.Prompt = true
+	r.later(now)
+	if r.Snooze != now.Add(2*time.Minute) {
+		t.Fatal("snooze passed deadline")
 	}
 }
 func TestCountdownAndGoals(t *testing.T) {
@@ -78,15 +99,31 @@ func TestQuiet(t *testing.T) {
 		}
 	}
 }
-func TestAIAtomic(t *testing.T) {
-	s := defaults()
-	r := Reply{Items: []Suggestion{{Kind: "目标", Title: "阅读"}, {Kind: "意外操作", Title: "无效"}}}
-	if r.apply(&s, example()) == nil || len(s.Entries) != 0 {
-		t.Fatal()
+func TestRejectPartialWorkspace(t *testing.T) {
+	for _, s := range []string{"{}", "{", "null", "[]"} {
+		if _, err := validateWorkspace([]byte(s)); err == nil {
+			t.Fatal(s)
+		}
 	}
-	r.Items = r.Items[:1]
-	if r.apply(&s, example()) != nil || len(s.Entries) != 1 {
-		t.Fatal()
+}
+func TestLegacyKeybindings(t *testing.T) {
+	keys := map[[2]uintptr]bool{}
+	for _, s := range []string{"Ctrl+Shift+R", "Ctrl+Alt+R", "Ctrl+Shift+Space", "Ctrl+Shift+K", "Ctrl+Alt+K", "Alt+Shift+Space"} {
+		k, m := parseKey(s)
+		if k == 0 || keys[[2]uintptr{k, m}] {
+			t.Fatal(s)
+		}
+		keys[[2]uintptr{k, m}] = true
+	}
+}
+func TestNativeImports(t *testing.T) {
+	rows, e := parseWorkouts(strings.NewReader("<HealthData><Workout workoutActivityType=\"HKWorkoutActivityTypeRunning\" duration=\"720\" durationUnit=\"sec\" startDate=\"2024-04-04 10:00:00 +0800\"/></HealthData>"), ".xml")
+	if e != nil || len(rows) != 1 || rows[0].Minutes != 12 {
+		t.Fatal(e, rows)
+	}
+	links, e := parseArticles([]byte("<rss><channel><item><title>Article</title><link>https://example.org/test</link><description>sample</description></item></channel></rss>"), false)
+	if e != nil || len(links) != 1 || links[0].Title != "Article" {
+		t.Fatal(e)
 	}
 }
 func TestStore(t *testing.T) {

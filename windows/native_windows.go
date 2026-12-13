@@ -129,11 +129,17 @@ func tray(action int) bool {
 	r, _, _ := shell.NewProc("Shell_NotifyIconW").Call(u(action), ptr(&n))
 	return r != 0
 }
-func restore() { call("ShowWindow", mainWindow, 9); call("SetForegroundWindow", mainWindow) }
+func restore() {
+	if view != nil {
+		view.Show()
+	}
+	call("ShowWindow", mainWindow, 9)
+	call("SetForegroundWindow", mainWindow)
+}
 func trayMenu() {
 	menu := call("CreatePopupMenu")
 	defer call("DestroyMenu", menu)
-	for i, s := range []string{"打开小鲸", "现在休息", "记录喝水", "退出小鲸"} {
+	for i, s := range []string{"打开小鲸", "现在休息", "记录喝水", "退出小鲸", "一键录音 / 结束", "取消录音", "暂停或继续播报", "停止播报", "安静到明早"} {
 		v := w(s)
 		call("AppendMenuW", menu, 0, u(900+i), ptr(v))
 		runtime.KeepAlive(v)

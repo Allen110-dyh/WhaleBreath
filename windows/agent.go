@@ -4,111 +4,380 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 )
 
-var endpoints = map[string]string{"OpenAI": "https://api.openai.com/v1", "DeepSeek": "https://api.deepseek.com"}
+var endpoints = map[string]string{"OpenAI": "https://api.openai.com/v1", "DeepSeek": "https://api.deepseek.com", "Anthropic": "https://api.anthropic.com/v1", "Gemini": "https://generativelanguage.googleapis.com/v1beta/openai", "OpenRouter": "https://openrouter.ai/api/v1", "硅基流动": "https://api.siliconflow.cn/v1"}
 
-func request(ctx context.Context, p, key, route string, body any, output any) error {
-	base := endpoints[p]
-	if base == "" || strings.TrimSpace(key) == "" {
-		return errors.New("请先选择服务并提供自己的密钥")
+func validLink(s string) bool {
+	u, e := url.Parse(s)
+	return e == nil && u.Scheme == "https" && u.User == nil && u.Hostname() != "" && !strings.ContainsAny(s, "\r\n\\")
+}
+func endpoint(p, custom string) (string, error) {
+	if base, ok := endpoints[p]; ok {
+		return base, nil
 	}
-	var buf bytes.Buffer
+	if p != "自定义" && p != "Ollama" {
+		return "", errors.New("未选择支持的服务")
+	}
+	u, e := url.Parse(custom)
+	if e == nil && u.User == nil && u.RawQuery == "" && u.Fragment == "" && (validLink(custom) || u.Scheme == "http" && (u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback())) {
+		return strings.TrimRight(custom, "/"), nil
+	}
+	return "", errors.New("模型地址需要 HTTPS 或本机回环地址")
+}
+func do(ctx context.Context, addr string, body []byte, headers map[string]string, local bool, limit int64) ([]byte, error) {
 	method := "GET"
 	if body != nil {
 		method = "POST"
-		if err := json.NewEncoder(&buf).Encode(body); err != nil {
-			return err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, addr, bytes.NewReader(body))
+	if err != nil {
+		return nil, errors.New("地址无效")
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	req.Header.Set("User-Agent", "WhaleBreath/2.25 (desktop)")
+	tr := &http.Transport{DisableKeepAlives: true}
+	if !local {
+		if !validLink(addr) {
+			return nil, errors.New("只支持公开 HTTPS 地址")
+		}
+		tr.DialContext = func(ctx context.Context, network, ip string) (net.Conn, error) {
+			host, port, e := net.SplitHostPort(ip)
+			if e != nil {
+				return nil, e
+			}
+			all, e := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if e != nil {
+				return nil, e
+			}
+			for _, item := range all {
+				v := item.IP
+				if !v.IsGlobalUnicast() || v.IsPrivate() || v.IsLoopback() {
+					continue
+				}
+				conn, e := (&net.Dialer{Timeout: 6 * time.Second}).DialContext(ctx, network, net.JoinHostPort(v.String(), port))
+				if e == nil {
+					return conn, nil
+				}
+			}
+			return nil, errors.New("来源不可用")
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, method, base+route, &buf)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(key))
-	req.Header.Set("Content-Type", "application/json")
-	c := http.Client{Timeout: 40 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := c.Do(req)
-	if err != nil {
-		return errors.New("连接失败，请检查网络和服务状态")
+	c := http.Client{Timeout: 60 * time.Second, Transport: tr, CheckRedirect: func(r *http.Request, via []*http.Request) error {
+		if len(headers) > 0 || local || len(via) >= 3 || !validLink(r.URL.String()) {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
+	resp, e := c.Do(req)
+	if e != nil {
+		return nil, errors.New("连接失败，请检查网络、地址和服务状态")
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return fmt.Errorf("服务返回 %d，请检查账户、密钥或模型支持", resp.StatusCode)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("服务返回 %d，请检查凭据、额度和模型", resp.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(output)
+	b, e := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if int64(len(b)) > limit {
+		return nil, errors.New("结果过大")
+	}
+	return b, e
 }
-func models(ctx context.Context, p, key string) ([]string, error) {
-	var out struct{ Data []struct{ ID string } }
-	if err := request(ctx, p, key, "/models", nil, &out); err != nil {
-		return nil, err
+func language(ctx context.Context, x Args, key string, list bool) (any, error) {
+	base, e := endpoint(x.Provider, x.Endpoint)
+	if e != nil {
+		return nil, e
 	}
-	var names []string
-	for _, r := range out.Data {
-		if r.ID != "" && !strings.ContainsAny(r.ID, "\r\n\x00") {
-			names = append(names, r.ID)
+	if key == "" && x.Provider != "Ollama" && x.Provider != "自定义" {
+		return nil, errors.New("请先配置该服务的密钥")
+	}
+	h := map[string]string{"Content-Type": "application/json"}
+	if key != "" {
+		h["Authorization"] = "Bearer " + strings.TrimSpace(key)
+	}
+	claude := x.Provider == "Anthropic"
+	if claude {
+		delete(h, "Authorization")
+		h["x-api-key"] = strings.TrimSpace(key)
+		h["anthropic-version"] = "2023-06-01"
+	}
+	path := "/models"
+	var b []byte
+	if !list {
+		if x.Model == "" || len(x.History) < 2 {
+			return nil, errors.New("请先选择对话模型")
 		}
-	}
-	if len(names) == 0 {
-		return nil, errors.New("这个账户没有可选模型")
-	}
-	sort.Strings(names)
-	return names, nil
-}
-
-type Suggestion struct {
-	Kind, Title, When string
-	Daily             bool
-}
-type Reply struct {
-	Answer string
-	Items  []Suggestion
-}
-
-func (r Reply) apply(s *State, now time.Time) error {
-	if len(r.Items) == 0 || len(r.Items) > 12 {
-		return errors.New("一次可添加 1 至 12 项")
-	}
-	copyState := *s
-	copyState.Entries = append([]Entry(nil), s.Entries...)
-	for _, x := range r.Items {
-		if strings.ContainsAny(x.Title, "\n\r\x00") {
-			return errors.New("请重试，结果中含有无效字符")
+		path = "/chat/completions"
+		payload := map[string]any{"model": x.Model, "messages": x.History}
+		if claude {
+			path = "/messages"
+			payload["system"] = x.History[0]["content"]
+			payload["max_tokens"] = 1800
+			payload["messages"] = x.History[1:]
 		}
-		if err := copyState.add(x.Kind, x.Title, x.When, x.Daily, now); err != nil {
-			return err
-		}
+		b, _ = json.Marshal(payload)
 	}
-	*s = copyState
-	return nil
-}
-func plan(ctx context.Context, p, model, key, text string, now time.Time) (Reply, error) {
-	prompt := "当地时间 " + now.Format(stampLayout) + "。你是桌面规划助手。只返回一个 JSON 对象，answer 为简短中文回复，items 为数组。只有明确要求新建事项才提供 items，最多 12 条，不声称已执行。每项只有 kind（待办、目标、倒数日三选一）、title、when 和 daily。普通待办时间是 YYYY-MM-DD HH:MM 或空字符串。每天重复的待办 daily 为 true，时间只写 HH:MM。目标写 YYYY-MM-DD 或留空，倒数日必须写 YYYY-MM-DD。目标与倒数日不能重复。无日期不要猜测。"
-	body := map[string]any{"model": model, "messages": []map[string]string{{"role": "system", "content": prompt}, {"role": "user", "content": text}}}
-	var out struct {
+	buf, e := do(ctx, base+path, b, h, strings.HasPrefix(base, "http://"), 4<<20)
+	if e != nil {
+		return nil, e
+	}
+	var res struct {
+		Data    []struct{ ID string }
 		Choices []struct{ Message struct{ Content string } }
+		Content []struct{ Text string }
 	}
-	var r Reply
-	if e := request(ctx, p, key, "/chat/completions", body, &out); e != nil {
-		return r, e
+	if json.Unmarshal(buf, &res) != nil {
+		return nil, errors.New("服务返回格式无效")
 	}
-	if len(out.Choices) == 0 {
-		return r, errors.New("未收到回复")
+	if list {
+		var items []string
+		for _, m := range res.Data {
+			if len(m.ID) > 0 && len(m.ID) < 220 && !strings.ContainsAny(m.ID, "\r\n\x00") && !regexp.MustCompile("embedding|whisper|speech-|image-|moderation").MatchString(m.ID) {
+				items = append(items, m.ID)
+			}
+		}
+		if len(items) == 0 {
+			return nil, errors.New("没有可用模型")
+		}
+		sort.Strings(items)
+		return items, nil
 	}
-	raw := strings.TrimSpace(out.Choices[0].Message.Content)
-	start, end := strings.Index(raw, "{"), strings.LastIndex(raw, "}")
-	if start < 0 || end <= start || json.Unmarshal([]byte(raw[start:end+1]), &r) != nil {
-		return Reply{Answer: raw}, nil
+	if len(res.Choices) > 0 && res.Choices[0].Message.Content != "" {
+		return res.Choices[0].Message.Content, nil
 	}
-	if len(r.Items) > 12 {
-		return Reply{}, errors.New("事项过多，请拆分请求")
+	if len(res.Content) > 0 {
+		return res.Content[0].Text, nil
 	}
-	return r, nil
+	return nil, errors.New("未收到文字回复")
+}
+
+type Article struct {
+	Title  string `json:"title"`
+	Text   string `json:"text"`
+	Link   string `json:"url"`
+	Source string `json:"source"`
+	Time   string `json:"time"`
+}
+
+var tags = regexp.MustCompile("<[^>]+>")
+
+func cleanText(s string, limit int) string {
+	a := []rune(strings.Join(strings.Fields(tags.ReplaceAllString(html.UnescapeString(s), " ")), " "))
+	return string(a[:min(len(a), limit)])
+}
+
+type FeedEntry struct{ Title, Link, Href, Description, Summary, Date, Published, Updated string }
+
+func parseArticles(buf []byte, recent bool) ([]Article, error) {
+	type item struct {
+		Title       string `xml:"title"`
+		Link        string `xml:"link"`
+		Description string `xml:"description"`
+		Summary     string `xml:"summary"`
+		Date        string `xml:"pubDate"`
+		Published   string `xml:"published"`
+		Updated     string `xml:"updated"`
+		ID          string `xml:"id"`
+	}
+	var doc struct {
+		Items   []item `xml:"channel>item"`
+		Entries []item `xml:"entry"`
+	}
+	if xml.Unmarshal(buf, &doc) != nil {
+		return nil, errors.New("无法解析订阅源")
+	}
+	out := []Article{}
+	for _, a := range append(doc.Items, doc.Entries...) {
+		if a.Link == "" {
+			a.Link = strings.Replace(a.ID, "http://arxiv.org/", "https://arxiv.org/", 1)
+		}
+		if a.Description == "" {
+			a.Description = a.Summary
+		}
+		stamp := a.Date
+		if stamp == "" {
+			stamp = a.Published
+		}
+		if stamp == "" {
+			stamp = a.Updated
+		}
+		var published time.Time
+		for _, f := range []string{time.RFC1123Z, time.RFC1123, time.RFC3339, time.RFC822Z, time.RFC822, time.RFC850, "Mon, 2 Jan 2006 15:04:05 -0700"} {
+			published, _ = time.Parse(f, stamp)
+			if !published.IsZero() {
+				break
+			}
+		}
+		if recent && (published.IsZero() || time.Since(published) > 36*time.Hour || time.Until(published) > 5*time.Minute) {
+			continue
+		}
+		u, _ := url.Parse(a.Link)
+		if !validLink(a.Link) || a.Title == "" {
+			continue
+		}
+		if !published.IsZero() {
+			stamp = published.Local().Format(stampLayout)
+		}
+		out = append(out, Article{cleanText(a.Title, 200), cleanText(a.Description, 390), a.Link, u.Hostname(), stamp})
+		if len(out) == 24 {
+			break
+		}
+	}
+	return out, nil
+}
+func getJSON(ctx context.Context, addr string, out any, local bool) error {
+	b, e := do(ctx, addr, nil, nil, local, 5<<20)
+	if e != nil {
+		return e
+	}
+	return json.Unmarshal(b, out)
+}
+func query(op string, x Args, key string) (any, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 66*time.Second)
+	defer cancel()
+	q := url.QueryEscape(x.Query)
+	switch op {
+	case "models", "chat":
+		return language(ctx, x, key, op == "models")
+	case "weather":
+		var a struct {
+			Results []struct {
+				Name                string
+				Latitude, Longitude float64
+			}
+		}
+		if e := getJSON(ctx, "https://geocoding-api.open-meteo.com/v1/search?count=1&language=zh&name="+q, &a, false); e != nil || len(a.Results) == 0 {
+			return nil, errors.New("无法获取城市位置")
+		}
+		r := a.Results[0]
+		var v struct {
+			Current struct {
+				T    float64 `json:"temperature_2m"`
+				Rain float64 `json:"precipitation"`
+				Code int     `json:"weather_code"`
+			}
+		}
+		addr := fmt.Sprintf("https://api.open-meteo.com/v1/forecast?latitude=%f&longitude=%f&current=temperature_2m,precipitation,weather_code", r.Latitude, r.Longitude)
+		if e := getJSON(ctx, addr, &v, false); e != nil {
+			return nil, e
+		}
+		text := "晴"
+		if v.Current.Code > 0 {
+			text = "多云"
+		}
+		if v.Current.Code >= 45 {
+			text = "阴或有雾"
+		}
+		if v.Current.Code >= 51 || v.Current.Rain > 0 {
+			text = "有降水，记得带伞"
+		}
+		return fmt.Sprintf("%s %.0f°C · %s", r.Name, v.Current.T, text), nil
+	case "watch":
+		var buckets map[string]struct{ Type string }
+		const host = "http://127.0.0.1:5600/api/0/buckets/"
+		if getJSON(ctx, host, &buckets, true) != nil {
+			return nil, errors.New("请先启动本机 ActivityWatch 服务")
+		}
+		for id, v := range buckets {
+			if v.Type != "afkstatus" {
+				continue
+			}
+			var rows []struct {
+				Duration float64
+				Data     struct{ Status string }
+			}
+			t := time.Now()
+			start := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+			if e := getJSON(ctx, host+url.PathEscape(id)+"/events?start="+url.QueryEscape(start.Format(time.RFC3339))+"&end="+url.QueryEscape(t.Format(time.RFC3339)), &rows, true); e != nil {
+				return nil, e
+			}
+			seconds := 0.
+			for _, row := range rows {
+				if row.Data.Status == "not-afk" {
+					seconds += row.Duration
+				}
+			}
+			return int(seconds / 60), nil
+		}
+		return nil, errors.New("没有可读取的活跃记录")
+	case "feed":
+		b, e := do(ctx, x.URL, nil, nil, false, 4<<20)
+		if e != nil {
+			return nil, e
+		}
+		return parseArticles(b, true)
+	case "research":
+		rows := []Article{}
+		switch x.Kind {
+		case "Crossref":
+			var res struct {
+				Message struct {
+					Items []struct {
+						Title          []string
+						DOI, Publisher string
+					}
+				}
+			}
+			if e := getJSON(ctx, "https://api.crossref.org/works?rows=12&query="+q, &res, false); e != nil {
+				return nil, e
+			}
+			for _, r := range res.Message.Items {
+				if len(r.Title) > 0 && r.DOI != "" {
+					rows = append(rows, Article{r.Title[0], r.DOI, "https://doi.org/" + r.DOI, r.Publisher, ""})
+				}
+			}
+		case "GitHub":
+			var res struct {
+				Items []struct {
+					Name, Description string
+					URL               string `json:"html_url"`
+				}
+			}
+			if e := getJSON(ctx, "https://api.github.com/search/repositories?per_page=12&q="+q, &res, false); e != nil {
+				return nil, e
+			}
+			for _, r := range res.Items {
+				rows = append(rows, Article{r.Name, r.Description, r.URL, "GitHub", ""})
+			}
+		case "Zotero":
+			var res []struct {
+				Data struct{ Title, URL, Date, DOI string }
+			}
+			if e := getJSON(ctx, "http://127.0.0.1:23119/api/users/0/items/top?limit=15&q="+q, &res, true); e != nil {
+				return nil, errors.New("请在 Zotero 开启本机 API")
+			}
+			for _, r := range res {
+				rows = append(rows, Article{r.Data.Title, r.Data.DOI, r.Data.URL, "Zotero", r.Data.Date})
+			}
+		default:
+			addr := "https://news.google.com/rss/search?hl=zh-CN&gl=CN&ceid=CN:zh-Hans&q=" + q
+			if x.Kind == "arXiv" {
+				addr = "https://export.arxiv.org/api/query?max_results=12&search_query=all:" + q
+			}
+			if x.Kind == "RSS" {
+				addr = x.Query
+			}
+			b, e := do(ctx, addr, nil, nil, false, 4<<20)
+			if e != nil {
+				return nil, e
+			}
+			return parseArticles(b, false)
+		}
+		return rows, nil
+	}
+	return nil, errors.New("无法执行请求")
 }

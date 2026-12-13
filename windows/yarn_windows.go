@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"math"
 	"syscall"
 	"time"
@@ -117,9 +118,10 @@ func stopYarn() {
 		}
 	}
 	animation.screens = nil
-	if ctl[66] != 0 {
-		set(ctl[66], "加速预览 12 秒")
-	}
+	atlas = nil
+	sea = [3]*image.RGBA{}
+	push("preview", false)
+
 }
 func fullscreen() bool {
 	h := call("GetForegroundWindow")
@@ -137,10 +139,9 @@ func updateYarn(now time.Time, idle int) {
 		}
 		return
 	}
-	if !preview && rhythm.yarnAge(now) >= 600 {
+	if !preview && rhythm.yarnAge(now) >= float64(prefs.Grace*60) {
 		stopYarn()
-		rhythm.rest(now, data.Rest)
-		notify("小猫收好玩具了，起来走走吧。", false)
+		action(901)
 		return
 	}
 	if !preview && rhythm.visualAge(now) < 6 {
@@ -150,7 +151,7 @@ func updateYarn(now time.Time, idle int) {
 		return
 	}
 	if !animation.playing {
-		if !loadArt() {
+		if !setCoat(prefs.Theme) {
 			stopYarn()
 			return
 		}
@@ -159,7 +160,14 @@ func updateYarn(now time.Time, idle int) {
 			scale := math.Min(float64(w)/1080, float64(h)/780)
 			scene := &displayScene{x: int(rect[0]), y: int(rect[1])}
 			planes := &scene.planes
-			if !planes[0].init(w, h) || !planes[1].init(int(240*scale), int(200*scale)) || !planes[2].init(int(63*scale), int(63*scale)) {
+			cw, ch, bw, bh := int(240*scale), int(200*scale), int(63*scale), int(63*scale)
+			if prefs.Theme == 5 {
+				cw = int(442 * scale)
+				ch = int(212 * scale)
+				bw = cw / 2
+				bh = ch / 2
+			}
+			if !planes[0].init(w, h) || !planes[1].init(cw, ch) || !planes[2].init(bw, bh) {
 				for j := range planes {
 					planes[j].release()
 				}
@@ -173,6 +181,8 @@ func updateYarn(now time.Time, idle int) {
 			return
 		}
 		animation.playing = true
+		push("preview", true)
+		hidePet()
 		for _, scene := range animation.screens {
 			for i := 1; i < 3; i++ {
 				scene.planes[i].draw(scene.x, scene.y)
@@ -203,7 +213,14 @@ func frame(now time.Time) {
 		return
 	}
 	for i, screen := range animation.screens {
-		screen.paint(t+float64(i)*1.2, pileCount(age))
+		if !prefs.Motion {
+			t = 2.6
+		}
+		if prefs.Theme == 5 {
+			screen.ocean(t+float64(i), math.Min(1, age/180))
+		} else {
+			screen.paint(t+float64(i)*1.2, pileCount(age))
+		}
 	}
 }
 func (screen *displayScene) paint(t float64, count int) {

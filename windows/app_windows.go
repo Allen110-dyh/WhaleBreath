@@ -1,392 +1,509 @@
 package main
 
 import (
-	"context"
+	"crypto/rand"
+	"embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
 	"unsafe"
+
+	"github.com/wailsapp/go-webview2/pkg/edge"
+	"golang.org/x/sys/windows"
 )
 
-var data State
-var path string
+//go:embed desktop/*.html desktop/*.css desktop/*.js desktop/art/*
+var content embed.FS
+var view *edge.Chromium
+var dir string
+var data = defaults()
 var rhythm Rhythm
-var undo *[]Entry
+var trayOK, testMode, ready, locked, quitting, blocking bool
 var noticeLabel, startBtn, snoozeBtn, skipBtn uintptr
-var trayOK bool
 var taskbar uint32
-var suggestion Reply
-var modelNames []string
-var loadedProvider, loadedKey string
+var revision uint64
+var lastDoc json.RawMessage
+var prefs Settings
+var auth string
+var started time.Time
+var workQueue = make(chan func(), 128)
+var shortcuts = map[string]string{}
+var lastActiveApp string
+var lastKey uintptr
+var lastChanges []time.Time
+var recordUntil time.Time
+var popupBreak bool
+var alertTime time.Time
+var lastKeyMap string
+var keyStore Vault
+var fatalInit bool
 
-type result struct {
-	models        []string
-	provider, key string
-	reply         Reply
-	err           error
+func dispatch(job func()) {
+	workQueue <- job
+	call("PostMessageW", mainWindow, asyncEvent, 0, 0)
 }
-
-var answers = make(chan result, 1)
-
-func commit(next State, canUndo bool) bool {
-	if e := save(path, next); e != nil {
-		alert("未保存，请检查本机磁盘空间和文件权限。")
-		return false
-	}
-	if canUndo {
-		prior := append([]Entry(nil), data.Entries...)
-		undo = &prior
-	}
-	data = next
-	refresh()
-	return true
-}
-func provider() string {
-	if send(ctl[56], 0x147, 0, 0) == 1 {
-		return "DeepSeek"
-	}
-	return "OpenAI"
-}
-func ask(id int) {
-	if busy {
+func push(event string, value any) {
+	if !ready || view == nil || quitting {
 		return
 	}
-	p := provider()
-	key := strings.TrimSpace(read(ctl[57]))
-	model := data.Model
-	text := strings.TrimSpace(read(ctl[41]))
-	if id == 42 {
-		if text == "" {
-			return
-		}
-		p = data.Provider
-		key = ""
-		if model == "" {
-			alert("请在设置中选择服务商、读取模型并保存。")
-			return
-		}
-		suggestion = Reply{}
-		enable(45, false)
-		set(ctl[44], "正在生成，可继续使用其他页面…")
+	buf, e := json.Marshal([]any{event, value})
+	if e == nil {
+		view.Eval("window.deliver?.(..." + string(buf) + ")")
 	}
-	if key == "" {
-		if p != data.Provider || data.ProtectedKey == "" {
-			alert("请输入该服务自己的 API 密钥。")
-			return
-		}
-		k, err := protect(data.ProtectedKey, false)
+}
+func reply(id int, value any, e error) {
+	m := ""
+	if e != nil {
+		m = e.Error()
+	}
+	push("result", map[string]any{"id": id, "value": value, "error": m})
+}
+func fail(s string) {
+	if testMode {
+		fmt.Fprintln(os.Stderr, s)
+		os.Exit(3)
+	}
+	alert(s)
+}
+func desktopDocument() string {
+	b, _ := content.ReadFile("desktop/shell.html")
+	r := string(b)
+	for _, name := range []string{"ui.css", "core.js", "assistant.js", "ui.js", "flow.js"} {
+		x, err := content.ReadFile("desktop/" + name)
 		if err != nil {
-			alert(err.Error())
+			panic(err)
+		}
+		r = strings.ReplaceAll(r, "{{"+name+"}}", string(x))
+	}
+	for _, n := range []string{"logo", "faces", "whale"} {
+		x, err := content.ReadFile("desktop/art/" + n + ".png")
+		if err != nil {
+			panic(err)
+		}
+		r = strings.ReplaceAll(r, "{{"+n+"}}", "data:image/png;base64,"+base64.StdEncoding.EncodeToString(x))
+	}
+	return strings.ReplaceAll(r, "{{nonce}}", auth)
+}
+func boot() {
+	nonce := make([]byte, 24)
+	if _, err := rand.Read(nonce); err != nil {
+		panic(err)
+	}
+	auth = base64.RawURLEncoding.EncodeToString(nonce)
+	v := edge.NewChromium()
+	v.DataPath = filepath.Join(dir, "Runtime")
+	v.SetErrorCallback(func(e error) {
+		if !ready {
+			fatalInit = true
+		}
+	})
+	v.SetGlobalPermission(edge.CoreWebView2PermissionStateDeny)
+	v.MessageCallback = func(s string, _ *edge.ICoreWebView2, a *edge.ICoreWebView2WebMessageReceivedEventArgs) {
+		if len(s) > 24<<20 {
 			return
 		}
-		key = k
-	}
-	if id == 58 {
-		set(ctl[57], "")
-		set(ctl[62], "正在读取模型…")
-		modelNames = nil
-		loadedKey = ""
-		send(ctl[59], 0x14b, 0, 0)
-	}
-	busy = true
-	for _, n := range []int{42, 56, 57, 58, 60, 61} {
-		enable(n, false)
-	}
-	h := mainWindow
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-		defer cancel()
-		var a result
-		if id == 58 {
-			a.provider = p
-			a.models, a.err = models(ctx, p, key)
-			if a.err == nil {
-				a.key, a.err = protect(key, true)
-			}
-		} else {
-			a.reply, a.err = plan(ctx, p, model, key, text, time.Now())
+		origin, err := a.GetSource()
+		if err != nil || origin != "about:blank" {
+			return
 		}
-		answers <- a
-		call("PostMessageW", h, asyncEvent, 0, 0)
-	}()
+		var m Message
+		if json.Unmarshal([]byte(s), &m) == nil && m.Nonce == auth {
+			dispatch(func() { route(m) })
+		}
+	}
+	if !v.Embed(mainWindow) || fatalInit {
+		fail("无法加载系统 WebView2 运行时。请从微软官网安装 Microsoft Edge WebView2 Runtime 后重试。")
+		return
+	}
+	view = v
+	if settings, e := v.GetSettings(); e == nil {
+		settings.PutAreDevToolsEnabled(false)
+		settings.PutAreDefaultContextMenusEnabled(false)
+		settings.PutAreHostObjectsAllowed(false)
+	}
+	v.Resize()
+	v.NavigateToString(desktopDocument())
 }
-func receive() {
-	var a result
-	select {
-	case a = <-answers:
-	default:
-		return
-	}
-	busy = false
-	for _, n := range []int{42, 56, 57, 58, 60, 61} {
-		enable(n, true)
-	}
-	if a.err != nil {
-		if a.provider != "" {
-			set(ctl[62], a.err.Error())
-		} else {
-			set(ctl[44], a.err.Error())
+func route(m Message) {
+	if m.Op == "init" {
+		ready = true
+		var doc any = lastDoc
+		if len(lastDoc) == 0 {
+			legacy := data
+			legacy.ProtectedKey = ""
+			doc = legacy
 		}
+		reply(m.ID, map[string]any{"state": doc, "revision": revision, "testing": testMode, "keys": keyStore.list()}, nil)
 		return
 	}
-	if a.provider != "" {
-		modelNames = a.models
-		loadedProvider = a.provider
-		loadedKey = a.key
-		index := 0
-		for i, n := range a.models {
-			textMessage(ctl[59], 0x143, n)
-			if n == data.Model {
-				index = i
+	if !ready {
+		return
+	}
+	var x Args
+	if m.Op != "save" && json.Unmarshal(m.Arg, &x) != nil {
+		reply(m.ID, nil, errors.New("无效参数"))
+		return
+	}
+	var result any
+	var err error
+	switch m.Op {
+	case "save":
+		var req Commit
+		if json.Unmarshal(m.Arg, &req) != nil || req.Revision != revision {
+			err = errors.New("存档版本已变化，请重新打开应用")
+			break
+		}
+		var p Settings
+		if p, err = validateWorkspace(req.State); err != nil {
+			break
+		}
+		if err = atomicWrite(filepath.Join(dir, "workspace-v3.json"), req.State); err != nil {
+			break
+		}
+		revision++
+		result = revision
+		lastDoc = req.State
+		applyPrefs(p)
+	case "live":
+		var p Settings
+		if json.Unmarshal(m.Arg, &p) == nil && p.Work > 0 {
+			applyPrefs(p)
+		}
+		result = shortcuts
+	case "preview":
+		if !animation.preview.IsZero() {
+			stopYarn()
+		} else if !rhythm.Prompt && rhythm.Until.IsZero() {
+			animation.preview = time.Now()
+			updateYarn(time.Now(), 0)
+		}
+	case "notify":
+		if !locked && !testMode && !popupBreak {
+			notify(x.Text, false)
+		}
+	case "clipboard":
+		err = clipboard(x.Text)
+	case "rest":
+		action(901)
+	case "skip":
+		action(911)
+	case "later":
+		action(910)
+	case "finish":
+		if !rhythm.Until.IsZero() {
+			rhythm = Rhythm{Last: time.Now()}
+			show(popup, false)
+			push("event", "finish")
+		}
+	case "pet":
+		petCommand(x.Text)
+	case "url":
+		if validLink(x.Text) {
+			openLink(x.Text)
+		}
+	case "forget":
+		err = keyStore.remove(x.Provider, x.Endpoint)
+		result = keyStore.list()
+	case "credentials":
+		err = keyStore.set(x.Provider, x.Endpoint, x.Key)
+		result = keyStore.list()
+	case "sound":
+		if !silent() || x.Text == "stop" {
+			cue(x.Text)
+		}
+	case "record":
+		err = toggleRecording(x.Text)
+	case "stopSpeech":
+		stopSpeech()
+	case "speak":
+		if !silent() {
+			speak(x.Text, x.Voice)
+		}
+	case "voiceControl":
+		voiceControl(x.Text)
+	case "exit":
+		action(903)
+	case "autostart":
+		err = loginItem(x.Enabled)
+	case "chooseFolder":
+		fileDialog(m.ID, x.Text)
+		return
+	case "export":
+		saveDialog(m.ID, x.Text, x.Query)
+		return
+	case "test":
+		if testMode {
+			if x.Text != "PASS" || len(lastDoc) == 0 {
+				fail("Window test failed " + x.Text)
 			}
+			stored, e := os.ReadFile(filepath.Join(dir, "workspace-v3.json"))
+			if e != nil || string(stored) != string(lastDoc) {
+				fail("storage")
+			}
+			fmt.Println("PASS native UI, persistence, settings, DPAPI, tray resources")
+			action(903)
 		}
-		send(ctl[59], 0x14e, u(index), 0)
-		set(ctl[62], "选择支持对话的模型，点保存后生效。")
+	case "models", "chat", "feed", "weather", "watch", "search", "research", "workouts":
+		k := x.Key
+		if k == "" && (m.Op == "chat" || m.Op == "models") {
+			k, err = keyStore.read(x.Provider, x.Endpoint)
+		}
+		if err != nil {
+			break
+		}
+		go func() { val, e := query(m.Op, x, k); dispatch(func() { reply(m.ID, val, e) }) }()
+		return
+	default:
+		err = errors.New("不支持的操作")
+	}
+	reply(m.ID, result, err)
+}
+func applyPrefs(p Settings) {
+	if prefs.Theme != p.Theme {
+		stopYarn()
+		hidePet()
+	}
+	if prefs.PetX != nil && p.PetX == nil {
+		hidePet()
+	}
+	prefs = p
+	data.Work = p.Work
+	data.Rest = p.Rest
+	data.Voice = p.Chime
+	data.DisableYarn = p.BreakMode != "主题动画" || p.Pet == "隐藏" && p.Theme != 5 || p.Asleep && p.Theme != 5
+	bindKeys()
+	if data.DisableYarn && animation.preview.IsZero() {
+		stopYarn()
+	}
+	if !silent() {
 		return
 	}
-	suggestion = a.reply
-	s := strings.ReplaceAll(suggestion.Answer, "\n", "\r\n")
-	for _, r := range suggestion.Items {
-		when := r.When
-		if r.Daily {
-			when = "每天 " + when
+	stopSpeech()
+	cue("stop")
+}
+func silent() bool {
+	return testMode || locked || quiet(time.Now()) || prefs.QuietTo > time.Now().UnixMilli() || recording()
+}
+func bindKeys() {
+	k := prefs.RecordKey + "/" + prefs.PaletteKey
+	if lastKeyMap == k || testMode {
+		return
+	}
+	lastKeyMap = k
+	for i := 0; i < 2; i++ {
+		call("UnregisterHotKey", mainWindow, u(i+hotkeyID))
+	}
+	shortcuts = map[string]string{}
+	for i, combo := range []string{prefs.PaletteKey, prefs.RecordKey} {
+		label := []string{"palette", "mic"}[i]
+		if combo == "关闭" {
+			shortcuts[label] = combo
+			continue
 		}
-		s += "\r\n· " + r.Kind + "  " + when + "  " + r.Title
+		key, mods := parseKey(combo)
+		if key == 0 || call("RegisterHotKey", mainWindow, u(i+hotkeyID), mods|0x4000, key) == 0 {
+			shortcuts[label] = "冲突，未启用"
+		} else {
+			shortcuts[label] = combo
+		}
 	}
-	if len(suggestion.Items) > 0 {
-		s += "\r\n以上为预览，尚未写入。"
+	push("shortcuts", shortcuts)
+}
+func loginItem(on bool) error {
+	if testMode {
+		return nil
 	}
-	set(ctl[44], s)
-	enable(45, len(suggestion.Items) > 0)
+	root := filepath.Join(os.Getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "WhaleBreath.lnk")
+	if !on {
+		err := os.Remove(root)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	exe, e := os.Executable()
+	if e != nil {
+		return e
+	}
+	cmd := ps("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:WB_PATH);$s.TargetPath=$env:WB_EXE;$s.Arguments='--background';$s.Save()")
+	cmd.Env = append(os.Environ(), "WB_PATH="+root, "WB_EXE="+exe)
+	return cmd.Run()
+}
+func openLink(addr string) {
+	v := w(addr)
+	op := w("open")
+	shell.NewProc("ShellExecuteW").Call(mainWindow, ptr(op), ptr(v), 0, 0, 1)
+	runtime.KeepAlive(v)
+	runtime.KeepAlive(op)
+}
+func ps(script string) *exec.Cmd {
+	file := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+	cmd := exec.Command(file, "-NoProfile", "-NonInteractive", "-STA", "-Command", "$ErrorActionPreference='Stop';[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false);"+script)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return cmd
 }
 func notify(text string, forBreak bool) {
+	if testMode || locked {
+		return
+	}
+	popupBreak = forBreak
+	alertTime = time.Now()
 	set(noticeLabel, text)
 	show(startBtn, forBreak)
 	show(snoozeBtn, forBreak && !rhythm.Delayed)
 	show(skipBtn, forBreak)
 	var area [4]int32
 	call("SystemParametersInfoW", 48, 0, ptr(&area[0]), 0)
-	x := int(area[2]) - int(px(456))
-	y := int(area[3]) - int(px(205))
-	if x < 0 {
-		x = 0
+	if call("IsWindowVisible", popup) == 0 {
+		call("SetWindowPos", popup, ^uintptr(0), u(max(0, int(area[2])-462)), u(max(0, int(area[3])-225)), 0, 0, 0x51)
 	}
-	if y < 0 {
-		y = 0
+	if data.Voice && !silent() {
+		cue("soft")
 	}
-	call("SetWindowPos", popup, ^uintptr(0), u(x), u(y), 0, 0, 0x51)
-	if data.Voice && !quiet(time.Now()) {
-		call("MessageBeep", 0x40)
-	}
-}
-func tick() {
-	now := time.Now()
-	day := now.Format(dateLayout)
-	before := data.Days[day]
-	wasPrompt := rhythm.Prompt
-	idle := idleSeconds()
-	note := rhythm.tick(now, idle, &data)
-	if note != "" && !animation.preview.IsZero() {
-		stopYarn()
-	}
-	updateYarn(now, idle)
-	if wasPrompt && !rhythm.Prompt {
-		show(popup, false)
-	}
-	due := data.due(now)
-	if before != data.Days[day] || len(due) > 0 {
-		if err := save(path, data); err != nil {
-			set(ctl[4], "记录暂未保存，请检查磁盘权限。")
-			return
-		}
-		if len(due) > 0 {
-			refresh()
-		}
-	}
-	if note == "休息完成" {
-		note = "休息结束，按刚才写好的下一步继续。"
-	}
-	if len(due) > 0 || note != "" {
-		if rhythm.Prompt {
-			note = "请写下下一步，起身喝水、远眺、活动肩颈。"
-		}
-		if len(due) > 0 {
-			note = "待办到点   " + strings.Join(due, "、") + "\r\n" + note
-		}
-		notify(note, rhythm.Prompt)
-	}
-	updateClock(now)
 }
 func action(id int) {
-	if id == 31 || id == 901 || id == 910 || id == 911 {
-		stopYarn()
-	}
-	defer func() { updateClock(time.Now()) }()
 	now := time.Now()
-	day := now.Format(dateLayout)
-	stats := data.Days[day]
 	switch id {
-	case 10, 11, 12, 13, 14, 15:
-		switchTo(id - 10)
-	case 16, 903:
-		call("DestroyWindow", mainWindow)
-	case 21, 22, 23, 28:
-		editCommand(id)
-	case 24:
-		if undo != nil {
-			next := data
-			next.Entries = *undo
-			if commit(next, false) {
-				undo = nil
-				resetInput()
-			}
-		}
-	case 30, 902:
-		stats.Water++
-		data.Days[day] = stats
-		commit(data, false)
-	case 31, 901:
-		if now.Before(rhythm.Until) {
-			return
-		}
-		rhythm.rest(now, data.Rest)
-		show(popup, false)
-	case 32:
-		resetInput()
-	case 42, 58:
-		ask(id)
-	case 45:
-		next := data
-		if e := suggestion.apply(&next, now); e != nil {
-			alert(e.Error())
-			return
-		}
-		if commit(next, true) {
-			suggestion = Reply{}
-			enable(45, false)
-			set(ctl[44], "已加入计划，可撤销。")
-			switchTo(1)
-		}
-	case 54:
-		a, _ := strconv.Atoi(read(ctl[51]))
-		b, _ := strconv.Atoi(read(ctl[52]))
-		if a < 5 || a > 120 || b < 1 || b > 10 {
-			alert("工作时段为 5–120 分钟，休息时段为 1–10 分钟。")
-			return
-		}
-		next := data
-		next.Work = a
-		next.Rest = b
-		next.Voice = checked(53)
-		if commit(next, false) {
-			set(ctl[62], "节奏已保存。")
-		}
-	case 65:
-		next := data
-		next.DisableYarn = !checked(65)
-		if !commit(next, false) {
-			mark(65, !data.DisableYarn)
-		}
-		if data.DisableYarn {
-			stopYarn()
-		}
-	case 66:
-		if animation.playing {
-			stopYarn()
-			return
-		}
-		if rhythm.Prompt || now.Before(rhythm.Until) {
-			return
-		}
-		animation.preview = now
-		set(ctl[66], "结束预览")
-		updateYarn(now, 0)
-	case 60:
-		i := int(int32(send(ctl[59], 0x147, 0, 0)))
-		if i < 0 || i >= len(modelNames) || provider() != loadedProvider || loadedKey == "" || read(ctl[57]) != "" {
-			alert("请先读取对应服务的模型列表。")
-			return
-		}
-		next := data
-		next.Provider = provider()
-		next.Model = modelNames[i]
-		next.ProtectedKey = loadedKey
-		commit(next, false)
-	case 61:
-		next := data
-		next.Provider = ""
-		next.Model = ""
-		next.ProtectedKey = ""
-		if commit(next, false) {
-			set(ctl[57], "")
-			loadedKey = ""
-			modelNames = nil
-			send(ctl[59], 0x14b, 0, 0)
-			suggestion = Reply{}
-			enable(45, false)
-			set(ctl[44], "")
-		}
 	case 900:
 		restore()
+	case 901:
+		stopYarn()
+		rhythm.rest(now, data.Rest)
+		popupBreak = false
+		restText = care(now, true, 0)
+		if restText == "" {
+			restText = "离开桌面，活动一下。"
+		}
+		notify(restText, false)
+		if prefs.CareSpeak && !silent() {
+			speak(restText, "")
+		}
+		push("event", "rest")
+	case 902:
+		push("event", "water")
+	case 903:
+		call("DestroyWindow", mainWindow)
+	case 904:
+		if err := toggleRecording("manual"); err != nil {
+			notify(err.Error(), false)
+		}
+	case 905:
+		cancelRecording()
+	case 906:
+		if _, err := os.Stat(speechPath); err == nil {
+			voiceControl("继续")
+		} else {
+			voiceControl("暂停")
+		}
+	case 907:
+		stopSpeech()
+	case 908:
+		push("event", "mute")
 	case 910:
 		if rhythm.Prompt && !rhythm.Delayed {
 			rhythm.later(now)
+			stopYarn()
+			show(popup, false)
+			popupBreak = false
 		}
-		show(popup, false)
 	case 911:
 		if rhythm.Prompt {
-			stats.Skips++
-			data.Days[day] = stats
+			stopYarn()
 			rhythm = Rhythm{Last: now}
-			commit(data, false)
+			show(popup, false)
+			popupBreak = false
+			push("event", "skip")
 		}
-		show(popup, false)
 	case 912:
 		restore()
-		switchTo(0)
-		if !rhythm.Prompt {
+		push("event", "today")
+		if !popupBreak {
 			show(popup, false)
 		}
+	case 913:
+		show(popup, false)
 	}
 }
 func procedure(h uintptr, m uint32, a, b uintptr) uintptr {
+	if h == pet.window && h != 0 && petMessage(m) {
+		return 0
+	}
 	switch m {
 	case 0x111:
-		if a>>16 == 0 {
+		if h == popup && a>>16 == 0 {
 			action(int(a & 0xffff))
 		}
-		if a&0xffff == 56 && a>>16 == 1 {
-			loadedKey = ""
-			modelNames = nil
-			set(ctl[57], "")
-			send(ctl[59], 0x14b, 0, 0)
-		}
 		return 0
+	case 5:
+		if h == mainWindow && view != nil {
+			if a == 1 {
+				view.Hide()
+			} else {
+				view.Show()
+				view.Resize()
+			}
+		}
 	case 0x113:
 		if h == mainWindow {
-			if a == 2 {
+			switch a {
+			case 2:
 				frame(time.Now())
-			} else if a == 1 {
-				tick()
+			case 3:
+				petFrame()
+			case 1:
+				if !ready && time.Since(started) > 25*time.Second {
+					fail("窗口没有就绪，请重新安装 WebView2 运行时")
+					action(903)
+					return 0
+				}
+				if testMode && time.Since(started) > 35*time.Second {
+					fail("自检超时")
+				}
+				if ready && !testMode {
+					tick()
+				}
 			}
 		}
 		return 0
+	case 0x2b1:
+		locked = a == 7 || a == 2 || a == 4
+		if locked {
+			stopYarn()
+			stopSpeech()
+			hidePet()
+			cancelRecording()
+			show(popup, false)
+		}
 	case 0x7e, 0x218:
 		stopYarn()
+		hidePet()
 	case 0x312:
+		if locked {
+			return 0
+		}
 		if a == hotkeyID {
 			restore()
-			switchTo(0)
-			call("SetFocus", ctl[26])
+			push("event", "palette")
+		} else if a == hotkeyID+1 {
+			if err := toggleRecording("manual"); err != nil {
+				notify(err.Error(), false)
+			}
 		}
 		return 0
 	case asyncEvent:
-		receive()
+		select {
+		case job := <-workQueue:
+			job()
+		default:
+		}
 		return 0
 	case trayEvent:
 		if b == 0x202 {
@@ -400,26 +517,34 @@ func procedure(h uintptr, m uint32, a, b uintptr) uintptr {
 			stopYarn()
 		}
 		if h == popup {
-			if rhythm.Prompt {
-				if !rhythm.Delayed {
-					action(910)
-				} else {
-					action(911)
-				}
+			if popupBreak && !rhythm.Delayed {
+				action(910)
 			} else {
 				show(h, false)
 			}
 		} else if trayOK {
 			show(h, false)
+			if view != nil {
+				view.Hide()
+			}
 		} else {
 			call("ShowWindow", h, 6)
 		}
 		return 0
 	case 2:
 		if h == mainWindow {
+			quitting = true
 			stopYarn()
+			hidePet()
+			stopSpeech()
+			cancelRecording()
+			if view != nil {
+				view.ShuttingDown()
+			}
 			tray(2)
-			call("UnregisterHotKey", mainWindow, hotkeyID)
+			for i := 0; i < 2; i++ {
+				call("UnregisterHotKey", mainWindow, u(hotkeyID+i))
+			}
 			call("KillTimer", mainWindow, 1)
 			call("PostQuitMessage", 0)
 		}
@@ -437,102 +562,126 @@ func procedure(h uintptr, m uint32, a, b uintptr) uintptr {
 }
 func main() {
 	runtime.LockOSThread()
-	testMode := len(os.Args) > 1 && os.Args[1] == "--self-test"
+	testMode = len(os.Args) > 1 && os.Args[1] == "--self-test"
 	if !testMode && install() {
 		return
 	}
 	cls := w("WhaleBreath.Main")
-	if other := call("FindWindowW", ptr(cls), ptr(w("小鲸换气"))); other != 0 && !testMode {
-		call("ShowWindow", other, 9)
-		call("SetForegroundWindow", other)
-		return
+	if !testMode {
+		mx, e := windows.CreateMutex(nil, false, w("Local\\WhaleBreath.Desktop"))
+		if e == windows.ERROR_ALREADY_EXISTS {
+			if other := call("FindWindowW", ptr(cls), ptr(w("小鲸换气"))); other != 0 {
+				call("ShowWindow", other, 9)
+				call("SetForegroundWindow", other)
+			}
+			return
+		}
+		if e != nil {
+			fail("启动失败")
+			return
+		}
+		defer windows.CloseHandle(mx)
 	}
-	dir := os.Getenv("LOCALAPPDATA")
+	dir = os.Getenv("LOCALAPPDATA")
 	if testMode {
-		temp, err := os.MkdirTemp("", "whale-smoke-")
+		temp, err := os.MkdirTemp("", "whale-test-")
 		if err != nil {
 			panic(err)
 		}
 		defer os.RemoveAll(temp)
 		dir = temp
+		cls = w("WhaleBreath.Test")
 	}
 	if dir == "" {
-		alert("未找到用户数据目录")
+		fail("缺少用户目录")
 		return
 	}
 	dir = filepath.Join(dir, "WhaleBreath")
 	if os.MkdirAll(dir, 0700) != nil {
-		alert("无法创建用户目录")
+		fail("无法创建用户目录")
 		return
 	}
-	path = filepath.Join(dir, "plan.json")
-	var e error
-	data, e = load(path)
-	if e != nil {
-		alert("无法打开个人数据，已停止，未覆盖文件。")
+	if err := loadWorkspace(); err != nil {
+		fail("无法读取存档，已停止以保护原文件。" + err.Error())
 		return
 	}
 	instance, _, _ = kernel.NewProc("GetModuleHandleW").Call(0)
-	icon = call("LoadIconW", 0, 32512)
+	icon = loadIcon()
+	if icon == 0 {
+		icon = call("LoadIconW", 0, 32512)
+	}
 	c := wc{Proc: syscall.NewCallback(procedure), Instance: instance, Icon: icon, SmallIcon: icon, Cursor: call("LoadCursorW", 0, 32512), Brush: 16, Name: cls}
 	c.Size = uint32(unsafe.Sizeof(c))
 	if call("RegisterClassExW", ptr(&c)) == 0 {
-		alert("窗口创建失败")
+		fail("无法注册窗口")
 		return
 	}
 	font = makeFont(16, 400)
-	titleFont = makeFont(21, 600)
-	mainWindow = create(0, "WhaleBreath.Main", "小鲸换气", 0xca0000, 0, 60, 50, 838, 624, 0)
-	popup = create(0, "WhaleBreath.Main", "小鲸提醒", 0xc80000, 0x80, 10, 10, 440, 192, 0)
-	noticeLabel = create(popup, "STATIC", "", child, 0, 14, 12, 393, 85, 0)
+	width := min(1260, int(call("GetSystemMetrics", 0))-32)
+	height := min(845, int(call("GetSystemMetrics", 1))-64)
+	class := "WhaleBreath.Main"
+	if testMode {
+		class = "WhaleBreath.Test"
+	}
+	mainWindow = create(0, class, "小鲸换气", 0x2cf0000, 0, 12, 14, width, height, 0)
+	popup = create(0, class, "小鲸提醒", 0xcc0000, 0x80, 10, 10, 448, 195, 0)
+	noticeLabel = create(popup, "STATIC", "", child, 0, 14, 10, 406, 84, 0)
 	startBtn = create(popup, "BUTTON", "休息", child|tab, 0, 12, 101, 80, 34, 901)
 	snoozeBtn = create(popup, "BUTTON", "稍后 5 分", child|tab, 0, 99, 101, 99, 34, 910)
 	skipBtn = create(popup, "BUTTON", "紧急跳过", child|tab, 0, 204, 101, 99, 34, 911)
 	create(popup, "BUTTON", "查看今日", child|tab, 0, 308, 101, 99, 34, 912)
-	buildUI()
 	if testMode {
 		smoke()
-		var surface overlayPlane
-		if !loadArt() || !surface.init(240, 144) {
-			panic("yarn DIB")
-		}
-		surface.release()
-		switchTo(1)
-		set(ctl[26], "synthetic test")
-		action(28)
-		if len(data.Entries) != 1 || len(screen) != 1 {
-			panic("add")
-		}
-		action(24)
-		if len(data.Entries) != 0 {
-			panic("undo")
-		}
-		call("DestroyWindow", mainWindow)
+	}
+	boot()
+	if view == nil {
 		return
 	}
-	taskbar = uint32(call("RegisterWindowMessageW", ptr(w("TaskbarCreated"))))
-	registered = call("RegisterHotKey", mainWindow, hotkeyID, 0x4006, 'K') != 0
-	trayOK = tray(0)
-	rhythm.Last = time.Now()
-	switchTo(0)
+	if !testMode {
+		taskbar = uint32(call("RegisterWindowMessageW", ptr(w("TaskbarCreated"))))
+		trayOK = tray(0)
+		syscall.NewLazyDLL("wtsapi32.dll").NewProc("WTSRegisterSessionNotification").Call(mainWindow, 0)
+	}
+	started = time.Now()
+	rhythm.Last = started
+	recoverCycle()
 	if call("SetTimer", mainWindow, 1, 1000, 0) == 0 {
-		alert("定时器不可用")
+		fail("计时器不可用")
 		return
 	}
-	show(mainWindow, true)
+	if testMode || !trayOK || len(os.Args) < 2 || os.Args[1] != "--background" {
+		show(mainWindow, true)
+	}
 	var event msg
 	for {
 		code := int32(call("GetMessageW", ptr(&event), 0, 0, 0))
 		if code <= 0 {
 			break
 		}
-		if call("IsDialogMessageW", mainWindow, ptr(&event)) == 0 {
-			call("TranslateMessage", ptr(&event))
-			call("DispatchMessageW", ptr(&event))
-		}
+		call("TranslateMessage", ptr(&event))
+		call("DispatchMessageW", ptr(&event))
 	}
 }
 func smoke() {
+	b, e := os.ReadFile(filepath.Join(dir, "plan.json"))
+	if e != nil && !os.IsNotExist(e) {
+		panic(e)
+	}
+	exe, e := os.Executable()
+	if e != nil {
+		panic(e)
+	}
+	target := filepath.Join(dir, "Programs", "WhaleBreath.exe")
+	if e = copyApp(exe, filepath.Dir(target), target); e != nil {
+		panic(e)
+	}
+	if e = copyApp(exe, filepath.Dir(target), target); e != nil {
+		panic(e)
+	}
+	if len(b) > 0 {
+		panic("nonisolated workspace")
+	}
+	fmt.Println("PASS install and upgrade copy in isolation")
 	encrypted, e := protect("synthetic", true)
 	if e != nil {
 		panic(e)
@@ -544,5 +693,12 @@ func smoke() {
 	if unsafe.Sizeof(notice{}) != 976 || unsafe.Sizeof(wc{}) != 80 {
 		panic("Win64 layout")
 	}
-	fmt.Println("PASS")
+	var surface overlayPlane
+	if !loadArt() || !surface.init(240, 200) {
+		panic("yarn DIB")
+	}
+	surface.release()
 }
+
+const child = 0x50000000
+const tab = 0x10000
