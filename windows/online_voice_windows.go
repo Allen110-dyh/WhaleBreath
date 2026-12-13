@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,7 +44,10 @@ func edgePython(ctx context.Context, root string) (string, error) {
 	command.Env = append(os.Environ(), "WB_PREPARE="+filepath.Join(folder, "PrepareOnlineVoice.ps1"), "WB_RUNTIME="+root, "WB_MANIFEST="+filepath.Join(folder, "OnlineVoice.json"))
 	out, e := command.Output()
 	if e != nil {
-		return "", errors.New("在线语音环境准备失败，请检查网络后重试；音色和原数据已保留")
+		if failure, ok := e.(*exec.ExitError); ok {
+			return "", fmt.Errorf("在线语音环境准备失败：%.1600s", strings.TrimSpace(string(failure.Stderr)))
+		}
+		return "", fmt.Errorf("在线语音环境准备失败：%v", e)
 	}
 	file := strings.TrimSpace(strings.TrimPrefix(string(out), "\ufeff"))
 	if info, e := os.Stat(file); e != nil || info.IsDir() {
