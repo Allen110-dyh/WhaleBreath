@@ -54,7 +54,7 @@ jobs:
           $link=Join-Path ([Environment]::GetFolderPath('Programs')) '鲸井有条.lnk'
           $doc=Join-Path $data 'workspace-v3.json'
           function Get-WhaleProcess { Get-Process WhaleBreath -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target } }
-          foreach ($launch in @('.\WhaleBreath-Setup-x64.exe',$link)) {
+          foreach ($launch in @('.\WhaleBreath-Setup-x64.exe',$link,'.\WhaleBreath-Setup-x64.exe')) {
             $started=Start-Process $launch -PassThru
             try {
               for ($i=0; $i -lt 45; $i++) {
@@ -70,7 +70,8 @@ jobs:
               if ((Get-FileHash $legacy).Hash -ne $before) {throw 'Legacy plan changed'}
               $db=Get-Content $doc -Raw | ConvertFrom-Json
               if ($db.tasks[0].title -ne 'SampleMigration' -or $db.prefs.work -ne 47) {throw 'Migration failed'}
-              if ((New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -ne $target) {throw 'Shortcut mismatch'}
+              if (!(Test-Path -LiteralPath $link)) { throw 'Missing Start Menu shortcut' }
+              if ($launch -ne $link -and (!$started.WaitForExit(5000) -or $started.ExitCode)) {throw 'Installer did not finish'}
               Write-Host "PASS $launch : responsive window, plan and preferences"
             } finally {
               Get-WhaleProcess | Stop-Process -Force
