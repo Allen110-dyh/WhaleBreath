@@ -500,7 +500,7 @@ struct StoryReadProgress {
     }
 
     func sample(_ persona: VoicePersona) {
-        begin([SpokenPart(title: preferences().name(for:persona), text: Self.previewText)], briefing: false, preview: persona)
+        begin([SpokenPart(title: preferences().name(for:persona), text: AppStrings.code=="en" ? "Take a short break. You can return to your next step when you are ready.":Self.previewText)], briefing: false, preview: persona)
     }
 
     private func begin(_ items: [SpokenPart], briefing: Bool, preview: VoicePersona?,replyFinished:(()->Void)?=nil) {

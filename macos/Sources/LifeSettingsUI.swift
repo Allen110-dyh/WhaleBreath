@@ -278,7 +278,7 @@ struct LifeSettingsSpace: View {
                         HStack(spacing:9) {
                             Image(systemName:selected == persona ? "checkmark.circle.fill":"circle")
                                 .foregroundStyle(selected == persona ? Color.accentColor : .secondary)
-                            Text(config.name(for:persona)).font(.system(size:14,weight:selected == persona ? .semibold:.regular))
+                            Text(L(config.name(for:persona))).font(.system(size:14,weight:selected == persona ? .semibold:.regular))
                             if (config.usesEdge && persona == .uncleFu) || (config.preferredMode == .offline && persona == .serena) {
                                 Text(L("推荐")).font(.system(size:12,weight:.medium)).foregroundStyle(.tint)
                             }
@@ -335,7 +335,7 @@ struct LifeSettingsSpace: View {
             }))
             if separate {
                 Picker(L("早晚报音色"),selection:voice(\.briefingVoice)){
-                    ForEach(config.choices,id:\.self){Text(config.name(for:$0)).tag($0)}
+                    ForEach(config.choices,id:\.self){Text(L(config.name(for:$0))).tag($0)}
                 }
             }
             HStack {

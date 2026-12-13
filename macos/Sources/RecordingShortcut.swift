@@ -225,7 +225,7 @@ struct RecordingShortcutSettings:View {
 
     @ViewBuilder private func row(_ action:ShortcutPresses.Action)->some View {
         HStack {
-            Label(action.label,systemImage:action == .record ? "mic":"command")
+            Label(L(action.label),systemImage:action == .record ? "mic":"command")
             Spacer()
             Menu {
                 ForEach(action.choices){key in
@@ -239,12 +239,12 @@ struct RecordingShortcutSettings:View {
                         else {Text(L(key.title))}
                     }.disabled(keys.reserved.contains(key))
                 }
-            } label:{Text(keys.key(action).title)}
+            } label:{Text(L(keys.key(action).title))}
             .frame(width:148).accessibilityLabel(action.label).accessibilityValue(keys.key(action).title)
             .accessibilityIdentifier(action == .record ? "voice.globalShortcut":"command.globalShortcut")
         }
         if let issue=keys.issues[action] {
-            Text(issue).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
+            Text(L(issue)).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
         }
     }
 }
@@ -363,7 +363,7 @@ private struct QuickRecordingView:View {
                 if !overlay.feedback.isEmpty {
                     Text(overlay.feedback).font(.system(size:14,weight:.medium)).lineLimit(2)
                     Spacer(minLength:0)
-                    Button{overlay.close()}label:{Image(systemName:"xmark")}.accessibilityLabel(L("关闭"))
+                    Button{overlay.close()}label:{Image(systemName:"xmark")}.accessibilityLabel(L("关闭窗口"))
                 } else {
                     Text(L(listening ? "正在录音":draft ? "未发送":voice.status))
                         .font(.system(size:15,weight:.semibold)).lineLimit(1)
@@ -384,7 +384,7 @@ private struct QuickRecordingView:View {
             }
             if overlay.feedback.isEmpty {
                 let hint=keys.recording == .off ? "点「结束并发送」交给小鲸":"再按 \(keys.recording.title) 结束并发送"
-                Text(L(draft ? voice.unsent:voice.words.isEmpty ? (listening ? hint:"请稍候…"):voice.words))
+                Text(draft ? voice.unsent:voice.words.isEmpty ? L(listening ? hint:"请稍候…"):voice.words)
                     .font(.system(size:14)).foregroundStyle(.secondary).lineLimit(2).truncationMode(.head)
                     .frame(maxWidth:.infinity,alignment:.leading)
             }

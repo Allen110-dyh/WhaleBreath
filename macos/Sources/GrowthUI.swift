@@ -95,7 +95,7 @@ private struct GrowthGuide: View {
             }
             HStack {
                 Spacer()
-                Button(L("关闭")){dismiss()}.keyboardShortcut(.cancelAction)
+                Button(L("关闭窗口")){dismiss()}.keyboardShortcut(.cancelAction)
                 Button(L("已完成并记录")){
                     saving=true
                     Task {

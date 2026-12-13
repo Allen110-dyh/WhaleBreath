@@ -38,7 +38,7 @@ const AppI18n=(()=>{
    if(info&&info.shown===node.nodeValue&&info.language===language)continue;
    if(!info||node.nodeValue!==info.shown)info={raw:node.nodeValue,shown:node.nodeValue};
    if(node.parentElement?.tagName==='OPTION'&&!node.parentElement.hasAttribute('value'))node.parentElement.setAttribute('value',node.parentElement.value);
-   const next=translate(info.raw,language);
+   const next=language==="en"&&info.raw.trim()==="关闭"&&node.parentElement?.closest("button") ? "Close":translate(info.raw,language);
    if(node.nodeValue!==next)node.nodeValue=next;
    info.shown=next;info.language=language;nodes.set(node,info);
   }

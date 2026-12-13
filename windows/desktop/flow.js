@@ -520,7 +520,7 @@ async function run(name,el){
   if(!rows.length)return toast('没有可顺延的普通待办。')
   change('已顺延 '+rows.length+' 项',()=>rows.forEach(t=>t.date=shift(d,1)));break}
  case 'mute':{changePref('quietTo',p().quietTo>Date.now()?0:Whale.muteUntil(p(),now()));break}
- case 'tryVoice':readAloud('下午好。整理好眼前的事，别忘了起身活动一下。');break
+ case 'tryVoice':readAloud(p().language==='en'?'Take a short break. You can return to your next step when you are ready.':'下午好。整理好眼前的事，别忘了起身活动一下。');break
  case 'terms':editText('发音词典','每行写一个词和读法，例如 API=诶批艾',p().terms,v=>changePref('terms',v));break
  case 'runtime':dialog('语音配置',empty('使用系统声音无需密钥。离线普通话和 Edge 朗读请先安装可选语音包。Edge 会发送朗读文本，Azure 使用自己的凭据。')+field('Azure 区域',input('region',p().region))+field('Azure 密钥',input('key','','留空保持不变','password'))+bare('voiceHelp','查看语音包安装说明'),'保存',async f=>{
  if(f.key)await api('credentials',{provider:'Azure',endpoint:f.region,key:f.key});changePref('region',f.region)

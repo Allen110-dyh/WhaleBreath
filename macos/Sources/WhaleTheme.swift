@@ -311,7 +311,7 @@ struct ThemeShortcuts: View {
     init(host:LifeHost) {self.host=host;state=host.themeState}
     var body: some View {
         VStack(alignment:.leading,spacing:9) {
-            Text(L("主题 · "+state.selected.name)).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text(L("主题")+" · "+L(state.selected.name)).font(.caption.weight(.medium)).foregroundStyle(.secondary)
             HStack(spacing:3) {
                 ForEach(WhaleTheme.allCases) { item in
                     let selected=state.selected == item

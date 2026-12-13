@@ -906,7 +906,7 @@ struct CommandPalette: View {
             HStack {
                 Button(L("完整对话")){host.closeCommand();host.drawer=true;host.open()}
                 Spacer()
-                Button(L("关闭")){host.closeCommand()}.keyboardShortcut(.cancelAction)
+                Button(L("关闭窗口")){host.closeCommand()}.keyboardShortcut(.cancelAction)
                 Button(L("发送"),action:commit).disabled(voice.active || assistant.busy || draft.isEmpty)
             }
         }.padding(22).frame(width:580,height:240)

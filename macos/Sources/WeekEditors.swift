@@ -141,7 +141,7 @@ struct NextWeekPreview:View {
             } else {Text(L("暂时没有合适的待办和连续空档，原计划保持不变。"))}
             HStack {
                 Spacer()
-                Button(L("关闭")){dismiss()}.keyboardShortcut(.cancelAction)
+                Button(L("关闭窗口")){dismiss()}.keyboardShortcut(.cancelAction)
                 if let review,!review.proposals.isEmpty {
                     Button(L("排入下周")){
                         saving=true
