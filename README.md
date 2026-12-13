@@ -166,3 +166,5 @@ Mac 可在「设置 → 声音与播报」换键。Windows 快捷键被占用时
 - **反馈**　[提交问题或建议](https://github.com/Allen110-dyh/WhaleBreath/issues)。请提供系统版本、软件版本和能复现问题的虚构示例，先移除私人信息。
 
 [隐私与数据](PRIVACY.md) · [构建与升级](BUILD.md) · [MIT 许可](LICENSE) · [第三方资源](macos/Resources/ThirdParty/NOTICE.md) · [猫咪音效](macos/Resources/CatSounds/SOURCE.txt)
+
+本轮检查范围见 [v2.26.0 验证记录](docs/验证记录-v2.26.0.md)。

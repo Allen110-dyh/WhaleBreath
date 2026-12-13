@@ -34,7 +34,7 @@ def reviewed():
         p=ROOT/name
         require(p.resolve()==p and p.is_relative_to(ROOT) and p.is_file() and not p.is_symlink(),name)
         require(not blocked.intersection(PurePosixPath(name).parts) and '..' not in name and '\\' not in name,name)
-        require((name.startswith('docs/screenshots/') and p.suffix=='.jpeg') or name in {'.github/workflows/windows.yml','windows/go.sum','README.md','BUILD.md','PRIVACY.md','docs/模型服务.md','docs/跨平台对照.md','LICENSE','.gitignore','tools/files.txt','windows/yarn.png'} or
+        require((name.startswith('docs/screenshots/') and p.suffix=='.jpeg') or name in {'.github/workflows/windows.yml','windows/go.sum','README.md','BUILD.md','PRIVACY.md','docs/模型服务.md','docs/跨平台对照.md','docs/验证记录-v2.26.0.md','LICENSE','.gitignore','tools/files.txt','windows/yarn.png'} or
                 name.startswith(('macos/','windows/','tools/')) and
                 ((name.startswith('windows/desktop/art/') and p.suffix in {'.wav','.png'}) or
                  (name.startswith('windows/') and p.suffix in {'.cjs','.html','.css'}) or
