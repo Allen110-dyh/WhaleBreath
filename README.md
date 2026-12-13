@@ -46,11 +46,17 @@
 
 ### 把资料变成待办
 
-看到早报里的“城市老地图对照工具”，点「加入阅读待办」，它就会出现在「计划 → 待办 → 未排期」。在「课题」里，还可以把整理照片、查阅文献和准备分享拆成三个阶段，逐条记录进度。
+看到早报里的“城市老地图对照工具”，点「加入阅读待办」，它就会出现在「计划 → 待办 → 未排期」。
 
 | 阅读待办 · 稍后再读 | 科研档案 · 分阶段推进 |
 | :--- | :--- |
 | [![未排期清单新增一项关于城市老地图对照工具的阅读待办](docs/screenshots/reading-task.jpeg)](docs/screenshots/reading-task.jpeg) | [![城市里的自然观察课题，展示三个研究阶段、已完成的工作和下一步](docs/screenshots/projects.jpeg)](docs/screenshots/projects.jpeg) |
+
+### 课题对话
+
+[![建课题、记录进展并设定三个阶段目标](docs/screenshots/research-conversation.jpeg)](docs/screenshots/research-conversation.jpeg)
+
+[![补充导师反馈和下一步，追问上次做到哪里](docs/screenshots/research-recap.jpeg)](docs/screenshots/research-recap.jpeg)
 
 ### 看进度，选陪伴方式
 
