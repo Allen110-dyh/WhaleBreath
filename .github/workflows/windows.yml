@@ -39,6 +39,12 @@ jobs:
           New-Item -ItemType Directory $env:WHALE_UI_OUTPUT -Force | Out-Null
           node ../tools/parity/ui.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Prepare default online voice without an account
+        run: |
+          $env:WHALE_TEST_ONLINE_SETUP='1'
+          go test -run TestCleanOnlineVoiceSetup -v .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item Env:WHALE_TEST_ONLINE_SETUP
       - name: Build and run isolated native UI on Windows
         run: |
           $env:CGO_ENABLED='0'

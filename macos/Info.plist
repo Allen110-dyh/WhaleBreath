@@ -7,8 +7,8 @@
 <key>CFBundleDisplayName</key><string>鲸鲸有条</string>
 <key>CFBundleExecutable</key><string>WhaleBreath</string>
 <key>CFBundleIconFile</key><string>WhaleCompanion</string>
-<key>CFBundleShortVersionString</key><string>2.27.0</string>
-<key>CFBundleVersion</key><string>67</string>
+<key>CFBundleShortVersionString</key><string>2.27.1</string>
+<key>CFBundleVersion</key><string>68</string>
 <key>LSUIElement</key><false/>
 <key>NSAppleEventsUsageDescription</key><string>在你开启音乐功能后，小鲸可控制 Apple 音乐的播放和暂停，陪你完成休息。</string>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>

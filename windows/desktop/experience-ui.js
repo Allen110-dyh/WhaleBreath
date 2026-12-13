@@ -39,6 +39,7 @@ paint=function(){
 };
 const baseMascot=mascot;
 mascot=function(i=p().theme){return p().avatar==='隐藏'?'':baseMascot(p().avatar==='流体小鲸'?5:i)};
+const onlineVoiceChoices=()=>voices.slice(1).map((value,i)=>[value,p().language==='en'?value:(MacContract.edgeVoices?.[i]?.name||value)]);
 const settingNumber=(key,title,lo,hi,step=1)=>row(title,input('p.'+key,p()[key],'','number',`min="${lo}" max="${hi}" step="${step}"`));
 function themePicker(){
  const scheme=document.body.classList.contains('dark')?'Dark':'Light';
@@ -60,8 +61,8 @@ options=function(){
  card('语音输入',option('recordKey','全局录音　'+esc(hotkeys.mic||''),['Ctrl+Shift+R','Ctrl+Alt+R','Ctrl+Shift+Space','关闭'])+option('paletteKey','指令条　'+esc(hotkeys.palette||''),['Ctrl+Shift+K','Ctrl+Alt+K','Alt+Shift+Space','关闭'])+
  toggle('automaticVoice','停顿后自动发送')+settingNumber('pauseSeconds','等候停顿（秒）',1,10,.5)+row('默认等候 3.5 秒，可随时手动发送',btn('resetTiming','恢复默认'))+
  toggle('bargeIn','语音对话中允许说「暂停播报」或「下一条」'),'','麦')+
- card('自然语音',option('engine','语音引擎',['自动选择自然语音','离线普通话','本机 Qwen','在线自然语音','系统语音','微软 Edge','Azure'])+
- option('voice','对话与提醒音色',voices)+option('briefVoice','早晚报音色',['跟随对话',...voices.slice(1)])+
+ card('自然语音',empty('默认在线晓晓，无需 API 密钥。朗读文字会发送到微软，也可以按需选择离线语音。')+option('engine','语音引擎',['自动选择自然语音','离线普通话','本机 Qwen','在线自然语音','系统语音','微软 Edge','Azure'])+
+ option('voice','对话与提醒音色',p().engine==='系统语音'?voices:((p().engine==='微软 Edge'||p().engine==='自动选择自然语音'||p().engine==='在线自然语音'&&p().speechProvider==='edge')?onlineVoiceChoices():voices.slice(1)))+option('briefVoice','早晚报音色',['跟随对话',...voices.slice(1)])+
  settingNumber('speed','语速',.65,1.7,.05)+settingNumber('volume','播报音量 %',0,100)+row('语音配置',btn('voiceService','配置语音服务')+btn('runtime','离线与免费普通话')+btn('tryVoice','试听'))+
  empty('一次播报使用固定音色和语速。合成失败会明确提示，不会中途换成另一种声音。')+row('术语词典',btn('terms','编辑读音')),'','麦')+
  card('提示音',toggle('alarmSound','事项只显示文字时播放提示音')+toggle('chime','休息到点提示音')+toggle('gentleSound','日常轻提醒提示音')+toggle('restEndSound','休息结束提示音')+

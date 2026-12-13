@@ -55,3 +55,6 @@ node_modules/
 !macos/Resources/Localization/en.json
 !windows/desktop/language.json
 !windows/desktop/art/cat-motion.json
+
+!macos/Resources/OnlineVoice.json
+!windows/desktop/OnlineVoice.json

@@ -111,10 +111,8 @@ asyncio.run(render())
 
     func synthesize(_ parts:[String],persona:VoicePersona,rate:Double) async throws->Recording {
         let voice=EdgeVoice.profile(persona)
-        let python=runtime.appendingPathComponent("python/bin/python")
-        guard FileManager.default.isExecutableFile(atPath:python.path) else {
-            throw DeskError("缺少微软 Edge 语音运行环境。请在声音设置中检查引擎。")
-        }
+        let python=try await OnlineVoiceRuntime.shared.python(at:runtime)
+        try Task.checkCancellation()
         let input=try JSONEncoder().encode(parts)
         guard !parts.isEmpty else{throw DeskError("没有需要朗读的文字。")}
         let lease=VoiceProcessLease()

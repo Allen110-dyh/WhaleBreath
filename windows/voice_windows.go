@@ -313,21 +313,32 @@ func synthesizeAudio(ctx context.Context, p Settings, folder, text, voice, key s
 	} else if p.Engine == "离线普通话" || p.Engine == "微软 Edge" {
 		rt := filepath.Join(dir, "SpeechRuntime")
 		exe := filepath.Join(rt, "python", "Scripts", "python.exe")
-		if _, e := os.Stat(exe); e != nil {
-			return errors.New("请先运行语音包安装脚本，或改用系统语音")
+		worker := filepath.Join(rt, "Synthesize.py")
+		if p.Engine == "微软 Edge" {
+			var e error
+			exe, e = edgePython(ctx, rt)
+			if e != nil {
+				return e
+			}
+			worker = filepath.Join(rt, "OnlineVoice", "Synthesize.py")
+		} else if _, e := os.Stat(exe); e != nil {
+			return errors.New("请先安装所选的离线语音包")
 		}
 		audio = filepath.Join(folder, "voice.wav")
 		if p.Engine == "微软 Edge" {
 			audio = filepath.Join(folder, "voice.mp3")
-			if n == 2 && p.Language != "en" {
-				id = "Xiaoxiao"
-				p.Speed *= 0.9
+			if p.Language != "en" {
+				p.Speed *= []float64{1, .96, .90, .96, .98, 1}[n]
+				if n == 2 {
+					id = "Xiaoxiao"
+				}
 			}
 		}
-		cmd := exec.CommandContext(ctx, exe, "-I", "-B", filepath.Join(rt, "Synthesize.py"), audio)
+		cmd := exec.CommandContext(ctx, exe, "-I", "-B", worker, audio)
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 		raw, _ := json.Marshal(map[string]any{"speaker": []int{6, 16, 15, 71, 81, 68}[n], "speed": p.Speed, "voice": locale + "-" + id + "Neural", "text": text, "parts": parts})
 		cmd.Stdin = bytes.NewReader(raw)
+		cmd.Env = append(os.Environ(), "WHALE_SPEECH_RUNTIME="+rt)
 		if e := cmd.Run(); e != nil {
 			return errors.New("语音合成失败，请检查语音包或网络。未替换音色。")
 		}
@@ -492,16 +503,7 @@ func speakParts(text, voice string, parts []string, allowInterrupt bool) {
 	}
 	key := ""
 	if prefsCopy.Engine == "自动选择自然语音" {
-		if k, _ := keyStore.read("Azure", prefsCopy.Region); k != "" {
-			prefsCopy.Engine = "Azure"
-			key = k
-		} else if _, e := os.Stat(filepath.Join(dir, "SpeechRuntime", "kokoro-zh-v1_1", "model.onnx")); e == nil {
-			prefsCopy.Engine = "离线普通话"
-		} else if _, e := os.Stat(filepath.Join(dir, "SpeechRuntime", "python", "Scripts", "python.exe")); e == nil {
-			prefsCopy.Engine = "微软 Edge"
-		} else {
-			prefsCopy.Engine = "系统语音"
-		}
+		prefsCopy.Engine = "微软 Edge"
 	}
 	if prefsCopy.Engine == "在线自然语音" {
 		if prefsCopy.SpeechProvider == "azure" {

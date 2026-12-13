@@ -19,6 +19,7 @@ cp Resources/ThirdParty/{chrono-zh.js,chrono-LICENSE.txt,stretchly-ideas.json,st
 cp Resources/CatSounds/{black,ginger,purr,rust,tabby,tuxedo}.wav Resources/CatSounds/{SOURCE.txt,levels.json} "$assets/CatSounds/"
 cp Resources/sounds/{wood,water,ceramic,harp,bowl}.wav "$assets/sounds/"
 cp Resources/{MusicControl.applescript,LocalSpeech.py,MandarinSpeech.py,RecognizeSpeech.py} "$assets/"
+cp Resources/PrepareOnlineVoice.sh Resources/OnlineVoice.json "$assets/"
 cp ../LICENSE "$assets/LICENSE.txt"
 swift -module-cache-path "$stage/modules" Tools/RenderAppIcon.swift "$stage/icons"
 iconutil -c icns "$stage/icons/WhaleCompanion.iconset" -o "$assets/WhaleCompanion.icns"

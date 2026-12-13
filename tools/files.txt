@@ -38,6 +38,8 @@ macos/Resources/LocalSpeech.py
 macos/Resources/Localization/en.json
 macos/Resources/MandarinSpeech.py
 macos/Resources/MusicControl.applescript
+macos/Resources/OnlineVoice.json
+macos/Resources/PrepareOnlineVoice.sh
 macos/Resources/RecognizeSpeech.py
 macos/Resources/ThirdParty/NOTICE.md
 macos/Resources/ThirdParty/chrono-LICENSE.txt
@@ -115,6 +117,7 @@ macos/Sources/Milestones.swift
 macos/Sources/ModelCatalog.swift
 macos/Sources/NewsSelection.swift
 macos/Sources/OfflineMandarin.swift
+macos/Sources/OnlineVoiceRuntime.swift
 macos/Sources/PersonalAgenda.swift
 macos/Sources/Phase2PlanUI.swift
 macos/Sources/PlanCalendarUI.swift
@@ -206,6 +209,9 @@ windows/build.cmd
 windows/companion_windows.go
 windows/core.go
 windows/core_test.go
+windows/desktop/OnlineVoice.json
+windows/desktop/PrepareOnlineVoice.ps1
+windows/desktop/Synthesize.py
 windows/desktop/art/avatarWhale.png
 windows/desktop/art/black.wav
 windows/desktop/art/bowl.wav
@@ -316,6 +322,9 @@ windows/motion.go
 windows/native_assets_windows.go
 windows/native_document.go
 windows/native_windows.go
+windows/online_setup_windows_test.go
+windows/online_voice_test.go
+windows/online_voice_windows.go
 windows/protocol.go
 windows/protocol_test.go
 windows/purpose_windows.go

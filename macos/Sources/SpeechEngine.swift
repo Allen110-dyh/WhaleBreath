@@ -99,17 +99,17 @@ enum VoicePersona: String, Codable, CaseIterable {
 }
 
 struct SpeechPreferences: Codable, Equatable {
-    var mode: SpeechMode = .automatic
+    var mode: SpeechMode = .cloud
     var modePicked: Bool?
     var conversationVoice: VoicePersona = .serena
     var briefingVoice: VoicePersona = .serena
-    var separateBriefing: Bool?
-    var provider: SpeechProvider = .azure
+    var separateBriefing: Bool? = false
+    var provider: SpeechProvider = .edge
     var azureRegion: String?
     var endpoint = ""
     var model = ""
     var customVoice = ""
-    var rate = 1.0
+    var rate = 1.15
     var volume = 0.55
     var silence = TurnTiming.standard
     var timingConfigured:Bool?
@@ -146,12 +146,10 @@ struct SpeechPreferences: Codable, Equatable {
         var resolved=self
         resolved.mode=preferredMode
         if resolved.mode == .automatic {
-            if azureConfigured || openAIConfigured {
-                resolved.mode = .cloud
-                resolved.provider = azureConfigured ? .azure : .openai
-                resolved.model = ""
-                resolved.customVoice = ""
-            } else { resolved.mode = localAvailable ? .local : .system }
+            resolved.mode = .cloud
+            resolved.provider = .edge
+            resolved.model = ""
+            resolved.customVoice = ""
         }
         return resolved
     }
@@ -720,13 +718,7 @@ struct StoryReadProgress {
             // Resolve once. A change of credentials or a failed segment must
             // never replace a voice midway through the same playback.
             if config.mode == .automatic {
-                let azure = await azureConfigured()
-                guard id==generation,!Task.isCancelled else{return}
-                let openAI = !azure ? await openAIConfigured() : false
-                guard id==generation,!Task.isCancelled else{return}
-                let installed = !azure && !openAI ? await local.isInstalled() : false
-                guard id == generation, !Task.isCancelled else { return }
-                config = config.routed(openAIConfigured: openAI, localAvailable: installed, azureConfigured: azure)
+                config = config.routed(openAIConfigured:false,localAvailable:false)
             }
             guard id == generation, !Task.isCancelled else { return }
             guard allowed() else { stop(); return }

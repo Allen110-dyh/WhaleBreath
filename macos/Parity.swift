@@ -197,6 +197,7 @@ import ImageIO
   let contract:[String:Any]=["version":1,"defaults":defaults,
     "domains":LifeDomain.reviewOrder.map{["id":$0.rawValue,"title":$0.reviewTitle,"explanation":$0.explanation]},
     "settingsTabs":SettingsDestination.tabs.map{["id":$0.rawValue,"label":SettingsDestination.label($0.rawValue)]},
+    "edgeVoices":VoicePersona.allCases.map{let p=EdgeVoice.profile($0);return ["id":$0.rawValue,"name":p.name,"neural":p.id,"pace":p.pace] as [String:Any]},
     "voices":VoicePersona.allCases.map{["id":$0.rawValue,"title":$0.title,"openai":$0.openAI]},
     "speechProviders":SpeechProvider.allCases.map{["id":$0.rawValue,"title":$0.title,"endpoint":$0.defaults.0,"model":$0.defaults.1]},
     "butlerFields":ButlerField.allCases.map{["id":$0.rawValue,"title":$0.title]},

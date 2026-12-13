@@ -522,7 +522,7 @@ async function run(name,el){
  case 'mute':{changePref('quietTo',p().quietTo>Date.now()?0:Whale.muteUntil(p(),now()));break}
  case 'tryVoice':readAloud(p().language==='en'?'Take a short break. You can return to your next step when you are ready.':'下午好。整理好眼前的事，别忘了起身活动一下。');break
  case 'terms':editText('发音词典','每行写一个词和读法，例如 API=诶批艾',p().terms,v=>changePref('terms',v));break
- case 'runtime':dialog('语音配置',empty('使用系统声音无需密钥。离线普通话和 Edge 朗读请先安装可选语音包。Edge 会发送朗读文本，Azure 使用自己的凭据。')+field('Azure 区域',input('region',p().region))+field('Azure 密钥',input('key','','留空保持不变','password'))+bare('voiceHelp','查看语音包安装说明'),'保存',async f=>{
+ case 'runtime':dialog('语音配置',empty('默认使用微软 Edge 在线晓晓，1.15 倍速，无需密钥。首次会自动准备轻量语音环境，不下载本地模型。Azure 等服务使用你自己配置的账号。')+field('Azure 区域',input('region',p().region))+field('Azure 密钥',input('key','','留空保持不变','password'))+bare('voiceHelp','查看语音包安装说明'),'保存',async f=>{
  if(f.key)await api('credentials',{provider:'Azure',endpoint:f.region,key:f.key});changePref('region',f.region)
  });break
  case 'voiceHelp':await api('url',{text:'https://github.com/Allen110-dyh/WhaleBreath/blob/main/BUILD.md'});break

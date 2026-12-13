@@ -13531,11 +13531,11 @@
   "defaults": {
     "autonomy": {
       "coachingDimensions": [
-        "joy",
-        "body",
-        "selfCare",
         "research",
-        "horizon"
+        "body",
+        "horizon",
+        "joy",
+        "selfCare"
       ],
       "coachingTone": "scientific",
       "completionStyle": "proactiveFill",
@@ -13892,10 +13892,11 @@
       "conversationVoice": "serena",
       "customVoice": "",
       "endpoint": "",
-      "mode": "automatic",
+      "mode": "cloud",
       "model": "",
-      "provider": "azure",
-      "rate": 1,
+      "provider": "edge",
+      "rate": 1.15,
+      "separateBriefing": false,
       "silence": 3.5,
       "terms": {
         "API": "A P I",
@@ -13931,6 +13932,44 @@
       "explanation": "完成阅读、学习任务或补记收获可计满当天。子步骤各计半天。主动标记读完一篇新闻计四分之一天，每天最多两篇。",
       "id": "horizon",
       "title": "阅读与学习"
+    }
+  ],
+  "edgeVoices": [
+    {
+      "id": "serena",
+      "name": "晓晓 · 日常女声",
+      "neural": "zh-CN-XiaoxiaoNeural",
+      "pace": 1
+    },
+    {
+      "id": "vivian",
+      "name": "晓伊 · 清亮女声",
+      "neural": "zh-CN-XiaoyiNeural",
+      "pace": 0.96
+    },
+    {
+      "id": "sohee",
+      "name": "晓晓 · 慢读版",
+      "neural": "zh-CN-XiaoxiaoNeural",
+      "pace": 0.9
+    },
+    {
+      "id": "uncleFu",
+      "name": "云扬 · 平稳男声",
+      "neural": "zh-CN-YunyangNeural",
+      "pace": 0.96
+    },
+    {
+      "id": "dylan",
+      "name": "云希 · 青年男声",
+      "neural": "zh-CN-YunxiNeural",
+      "pace": 0.98
+    },
+    {
+      "id": "eric",
+      "name": "云健 · 低沉男声",
+      "neural": "zh-CN-YunjianNeural",
+      "pace": 1
     }
   ],
   "flowCases": [
@@ -32903,7 +32942,7 @@
           "done": [
             "2030-05-08"
           ],
-          "id": "A8CA45FE-A156-4DB2-B928-12C60598F4E9",
+          "id": "428EB84B-FE38-4735-A721-3C0211BCE5D1",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -32980,7 +33019,7 @@
           "done": [
             "2030-05-10"
           ],
-          "id": "A67827FE-C17E-41FB-AA51-9E26395F0F79",
+          "id": "194CB5B5-EB93-4B54-9D9C-43D168479C51",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33057,7 +33096,7 @@
           "done": [
             "2030-05-10"
           ],
-          "id": "9C4B72A0-2110-4139-9E25-0E70BC37E1CD",
+          "id": "80EBDCDF-A4CE-41F5-8E75-A80C46A75927",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33134,7 +33173,7 @@
           "done": [
             "2030-05-10"
           ],
-          "id": "D6FB1B86-CE12-499A-89A4-53D5281543A6",
+          "id": "85630E0D-8207-419E-9877-6939200C63EB",
           "kind": "event",
           "minutes": 60,
           "repeat": "单次",
@@ -33151,7 +33190,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 2,
-          "id": "823C9EFD-9C12-4E79-9BB3-972BD88D435B",
+          "id": "AE789116-1A0E-48B6-854D-1CE818D9A404",
           "kind": "posture",
           "title": "体态检查"
         }
@@ -33219,7 +33258,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 3,
-          "id": "B179F19B-4E26-4484-A5F1-9D3CE8334E44",
+          "id": "349F0666-44AF-4EC6-83C6-88EEB8531A3A",
           "kind": "smile",
           "title": "微笑"
         }
@@ -33287,7 +33326,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 2,
-          "id": "8D1BD5AD-BF4A-499E-BD7A-4EBAD83BD5D8",
+          "id": "435F80AA-2511-4846-8F1B-C410BF161EA7",
           "kind": "skinAM",
           "title": "晨间护肤"
         },
@@ -33295,7 +33334,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 2,
-          "id": "A6E40FFA-2300-42EF-86B1-539ADD35DC00",
+          "id": "2E4AFCEE-4AA6-44B7-8595-3CF12AE3AB46",
           "kind": "skinPM",
           "title": "晚间护肤"
         }
@@ -33425,7 +33464,7 @@
             "2030-05-08",
             "2030-05-10"
           ],
-          "id": "28FBB06E-E9A0-44B7-8ACA-00445654AAE8",
+          "id": "BB8F216E-6E0C-42D8-BE25-03F2DB61ADF9",
           "kind": "task",
           "minutes": 60,
           "repeat": "每天",
@@ -33502,7 +33541,7 @@
           "done": [
             "2030-05-10"
           ],
-          "id": "54874EAE-E3AC-4EFB-95D2-644FFA032ED0",
+          "id": "2F6C8C9D-29AE-4917-997A-9C11604018B6",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33575,7 +33614,7 @@
           "date": "2030-05-10",
           "domain": 0,
           "done": [],
-          "id": "95C29BAB-8314-49E9-AA54-7A1C631686A4",
+          "id": "D3D62AE6-C3A1-4FAA-A1A9-5AB323DBAC82",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33661,7 +33700,7 @@
           "done": [
             "2030-05-11"
           ],
-          "id": "717FA698-310E-4137-9B93-599092E096F7",
+          "id": "4EC31664-709D-4A61-8B7F-206AE5A46B72",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33678,7 +33717,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 2,
-          "id": "2DBF236E-F10F-4C5A-8DFB-B254510E8C1F",
+          "id": "0BE10535-CDD3-4AFC-B27A-043446E4ACAE",
           "kind": "meds",
           "title": "服药或补剂"
         }

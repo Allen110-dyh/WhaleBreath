@@ -13,7 +13,7 @@ import (
 // Themes remain native local resources. NavigateToString is limited to 2 MB.
 // Keeping images outside the document also avoids base64 copies at every launch.
 //
-//go:embed desktop/*.html desktop/*.css desktop/*.js desktop/*.json desktop/art/*
+//go:embed desktop/*.html desktop/*.css desktop/*.js desktop/*.json desktop/*.ps1 desktop/*.py desktop/art/*
 var content embed.FS
 
 const assetHost = "assets.whaleflow.invalid"

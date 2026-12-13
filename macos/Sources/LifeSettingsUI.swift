@@ -279,7 +279,7 @@ struct LifeSettingsSpace: View {
                             Image(systemName:selected == persona ? "checkmark.circle.fill":"circle")
                                 .foregroundStyle(selected == persona ? Color.accentColor : .secondary)
                             Text(L(config.name(for:persona))).font(.system(size:14,weight:selected == persona ? .semibold:.regular))
-                            if (config.usesEdge && persona == .uncleFu) || (config.preferredMode == .offline && persona == .serena) {
+                            if (config.usesEdge && persona == .serena) || (config.preferredMode == .offline && persona == .serena) {
                                 Text(L("推荐")).font(.system(size:12,weight:.medium)).foregroundStyle(.tint)
                             }
                             Spacer()
@@ -309,6 +309,10 @@ struct LifeSettingsSpace: View {
                     Button(L("离线普通话")){host.useOfflineSpeech()}
                     Button(L("切换到微软免费普通话")){host.useEdgeSpeech()}
                 }
+            }
+            if config.usesEdge {
+                Label(L("默认在线晓晓，无需 API 密钥。朗读文字会发送到微软，也可以按需选择离线语音。"),systemImage:"network")
+                    .font(.system(size:13,weight:.medium)).fixedSize(horizontal:false,vertical:true)
             }
             if config.preferredMode == .offline {
                 Label(L("Kokoro 在这台 Mac 上合成语音。朗读文字留在本机，断网也能用。"),systemImage:"desktopcomputer")

@@ -8,3 +8,5 @@
 项目中的 `Tools/VendorAssistant.py` 从 chrono-node 的 npm 发布包和上述 Stretchly 源文件生成这些资源。chrono-node 发布包的 SHA-512 为 `sha512-MOfrzXgSMZTH4SZ5gyRKQCVwiCrCKY+uYkSJiWoRLXS88DA6WGJm8UjgS+VVEuUQeew/UUXaxrO+SeDn/WCisg==`。[npm 发布包](https://registry.npmjs.org/chrono-node/-/chrono-node-2.10.3.tgz)
 
 ActivityWatch 使用独立运行的本机服务，通过其公开的 REST API 读取本机键鼠活跃区间。[ActivityWatch API](https://docs.activitywatch.net/en/latest/api/rest.html)
+
+Online voice: edge-tts 7.4.2 is installed separately from https://github.com/rany2/edge-tts and retains its package licenses (LGPL-3.0-only AND MIT). The lightweight installer uses a checksum-pinned uv release from https://github.com/astral-sh/uv and managed Python from python-build-standalone. No voice account, key or local TTS model is included.
