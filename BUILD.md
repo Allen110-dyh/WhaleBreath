@@ -37,17 +37,20 @@ python3 macos/Tools/InstallMandarin.py kokoro-multi-lang-v1_1.tar.bz2
 
 ### Windows
 
-如果调整了 Mac 端小猫的绘制或关节动作，在 Mac 的源码根目录执行 `bash macos/Tools/render-yarn.sh` 重新生成 Windows 动作图集。Windows 构建使用仓库内的图集，无需安装 Swift。
+如果调整了 Mac 端小猫的绘制或关节动作，在 Mac 的源码根目录执行 `bash macos/Tools/render-yarn.sh` 以及 `(cd windows && bash studio/render.sh)` 重新生成 Windows 动作图集。Windows 构建使用仓库内的图集，无需安装 Swift。
 
-Windows 10 / 11 x64 安装 Go 1.23 或更高版本，双击 `windows/build.cmd` 编译并运行原生自测。自测使用临时目录，对系统加密、Win32 窗口布局结构、添加和撤销进行检查。可在 Mac 上交叉构建。
+Windows 10 / 11 x64 安装 Go 1.23 或更高版本和 WebView2 运行时，双击 `windows/build.cmd` 编译并运行原生自测。自测使用临时目录，对系统加密、Win32 窗口布局结构、添加和撤销进行检查。可在 Mac 上交叉构建。
 
 ```sh
 mkdir -p dist
 cd windows
 go test ./...
+node studio/tests.cjs
 GOOS=windows GOARCH=amd64 go vet ./...
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o ../dist/WhaleBreath-Setup-x64.exe .
 ```
+
+运行语言与日历测试时需 Node.js 22 或更新版本。构建只需 Go，首次构建需下载 go.sum 锁定的依赖。运行时使用 Windows 自带的 WebView2。可选语音包见 [Windows 指南](windows/README.md)。
 
 Windows 下载包以 WhaleBreath-Setup- 开头时执行当前用户安装，使用系统 PowerShell 创建开始菜单快捷方式。若企业策略禁用快捷方式，可从个人程序目录启动。改名为 WhaleBreath.exe 可作为便携程序运行，存档位置保持不变。请在 Windows 真机运行安装包及 `--self-test` 并核对托盘、锁屏、休息和更新流程。
 

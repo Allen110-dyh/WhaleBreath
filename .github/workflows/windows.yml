@@ -40,3 +40,11 @@ jobs:
           $job=Start-Process .\WhaleBreath-Setup-x64.exe -ArgumentList '--self-test' -PassThru -Wait
           if ($job.ExitCode) {throw "GUI self-test failed with exit code $($job.ExitCode)"}
           Get-FileHash .\WhaleBreath-Setup-x64.exe
+      - name: Publish the tested installer as a CI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WhaleBreath-Windows-x64
+          path: windows/WhaleBreath-Setup-x64.exe
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error

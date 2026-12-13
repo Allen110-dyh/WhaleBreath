@@ -41,6 +41,8 @@ var lastKey uintptr
 var lastChanges []time.Time
 var recordUntil time.Time
 var popupBreak bool
+var reminderID, reminderDate string
+var doneBtn, postponeBtn uintptr
 var alertTime time.Time
 var lastKeyMap string
 var keyStore Vault
@@ -188,6 +190,12 @@ func route(m Message) {
 	case "notify":
 		if !locked && !testMode && !popupBreak {
 			notify(x.Text, false)
+			if x.Kind != "" {
+				reminderID = x.Kind
+				reminderDate = x.Query
+				show(doneBtn, true)
+				show(postponeBtn, true)
+			}
 		}
 	case "clipboard":
 		err = clipboard(x.Text)
@@ -247,6 +255,25 @@ func route(m Message) {
 			stored, e := os.ReadFile(filepath.Join(dir, "workspace-v3.json"))
 			if e != nil || string(stored) != string(lastDoc) {
 				fail("storage")
+			}
+			if keyStore.set("synthetic", "", "demo-key") != nil {
+				fail("vault write")
+			}
+			if loadWorkspace() != nil {
+				fail("workspace reopen")
+			}
+			if value, e := keyStore.read("synthetic", ""); e != nil || value != "demo-key" {
+				fail("vault reopen")
+			}
+			if call("RegisterHotKey", mainWindow, hotkeyID, 0x4006, 'K') != 0 {
+				call("UnregisterHotKey", mainWindow, hotkeyID)
+				fmt.Println("PASS hotkey register and release")
+			}
+			if tray(0) {
+				tray(2)
+				fmt.Println("PASS Shell_NotifyIcon add and remove")
+			} else {
+				fmt.Println("NO TRAY in service session")
 			}
 			fmt.Println("PASS native UI, persistence, settings, DPAPI, tray resources")
 			action(903)
@@ -354,6 +381,9 @@ func notify(text string, forBreak bool) {
 	if testMode || locked {
 		return
 	}
+	reminderID = ""
+	show(doneBtn, false)
+	show(postponeBtn, false)
 	popupBreak = forBreak
 	alertTime = time.Now()
 	set(noticeLabel, text)
@@ -426,6 +456,16 @@ func action(id int) {
 		restore()
 		push("event", "today")
 		if !popupBreak {
+			show(popup, false)
+		}
+	case 914, 915:
+		if reminderID != "" {
+			op := "done"
+			if id == 915 {
+				op = "later"
+			}
+			push("noticeAction", map[string]string{"id": reminderID, "date": reminderDate, "op": op})
+			reminderID = ""
 			show(popup, false)
 		}
 	case 913:
@@ -630,6 +670,8 @@ func main() {
 	snoozeBtn = create(popup, "BUTTON", "稍后 5 分", child|tab, 0, 99, 101, 99, 34, 910)
 	skipBtn = create(popup, "BUTTON", "紧急跳过", child|tab, 0, 204, 101, 99, 34, 911)
 	create(popup, "BUTTON", "查看今日", child|tab, 0, 308, 101, 99, 34, 912)
+	doneBtn = create(popup, "BUTTON", "完成", child|tab, 0, 12, 101, 96, 34, 914)
+	postponeBtn = create(popup, "BUTTON", "推迟 10 分钟", child|tab, 0, 118, 101, 144, 34, 915)
 	if testMode {
 		smoke()
 	}
@@ -682,6 +724,17 @@ func smoke() {
 		panic("nonisolated workspace")
 	}
 	fmt.Println("PASS install and upgrade copy in isolation")
+	for i := 0; i < 6; i++ {
+		if !setCoat(i) {
+			panic("missing overlay artwork")
+		}
+		if i < 5 && resource(fmt.Sprint("pet", i)) == nil {
+			panic("missing pet artwork")
+		}
+		stopYarn()
+	}
+	fmt.Println("PASS decoded all five cats and ocean resources")
+
 	encrypted, e := protect("synthetic", true)
 	if e != nil {
 		panic(e)

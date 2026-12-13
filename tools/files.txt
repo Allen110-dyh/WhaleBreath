@@ -171,6 +171,7 @@ macos/安装小鲸.command
 tools/files.txt
 tools/package.py
 tools/publish.py
+windows/README.md
 windows/agent.go
 windows/app_windows.go
 windows/build.cmd

@@ -276,7 +276,7 @@ async function ask(text){
  t.follow=null
  working=true;msg(raw,true,t)
  try{
-  let r=Butler.local(use,db,t.context||[],now())
+  let r=/^根据这条资料/.test(use)?null:Butler.local(use,db,t.context||[],now())
   if(!r&&p().model){
    let subset=db.tasks.filter(x=>!completed(x,today())&&(p().share||raw.includes(x.title)||t.context?.includes(x.id))).slice(0,80).map(x=>[x.id,x.title,x.date,x.time,x.minutes])
    const hint='你是小鲸桌面管家。当前日期时间 '+today()+' '+clock()+'。只输出 JSON 对象 {"answer":"回复","actions":[]}。咨询或问题只写 answer，不假装已操作。仅明确指令才给 actions，最多 12 条。op 取 add、move、complete、delete、date、project、record、note、log、setting。新增待办 add，未排期日期时间留空。修改和删除只用提供的真实 id，不能猜测，不确定就追问。修改时只给变动字段。字段 title、date(YYYY-MM-DD)、time(HH:MM)、minutes、repeat(单次/每天/工作日/每周/每月)、goals、kind。倒数日 date，课题 project，研究记录 record。log 的 key 取 water/eye/move/stretch/face/smile/sport/read。setting 只用 key 和 value，可设置 work,rest,focus,volume,theme(糯米0松针1墨玉2跳豆3栗子4晴海5),voice(1至6),am,pm,careSpeak,news,autoPlan。现有事项 '+JSON.stringify(subset)+(p().share?' 用户偏好 '+JSON.stringify(db.notes.filter(n=>n.kind==='记忆').slice(0,8).map(n=>n.text)):'')
@@ -287,7 +287,7 @@ async function ask(text){
    if(r?.actions?.some(a=>['move','delete','complete'].includes(a.op)&&!subset.some(x=>x[0]===a.id)))throw Error('事项编号不明确，请再说一次名称')
   }
   if(!r){msg('请说出具体事项和时间，或在选择模型中接入对话服务。',false,t);return}
-  if(r.actions?.length){propose(r.actions,t);return}
+  if(r.actions?.length){propose(r.actions,t);if(p().reply&&!pending)readAloud(t.messages.at(-1).text);return}
   if(r.command){
    let [kind,arg]=r.command.split(':')
    if(kind==='status')r.answer=live.mode+'，本轮累计 '+Math.floor(live.active/60)+' 分钟。今天切换 '+tally('switch')+' 次。'
@@ -527,7 +527,7 @@ async function run(name,el){
  case 'newThread':thread='';pending=null;draft='';$('#draft').value='';drawChat();break
  case 'threads':dialog('对话记录',db.chats.map(x=>row(bare('loadThread:'+x.id,esc(x.messages[0]?.text?.slice(0,24)||'对话')),bare('deleteThread:'+x.id,'删除'))).join('')||empty('暂无记录'));break
  case 'loadThread':thread=id;pending=null;$('#draft').value='';closeDialog();openChat();drawChat();break
- case 'deleteThread':db.chats=db.chats.filter(x=>x.id!==id);save();closeDialog();drawChat();break
+ case 'deleteThread':if(id===thread){thread='';pending=null};db.chats=db.chats.filter(x=>x.id!==id);save();closeDialog();drawChat();break
  case 'speak':case 'copy':{let m=threadObject().messages.find(x=>x.id===id);if(a==='speak')readAloud(m.text);else await api('clipboard',{text:m.text});break}
  case 'apply':if(pending&&pending.target===threadObject()&&JSON.stringify(db.tasks)===pending.expected){let curr=pending;pending=null;execute(curr.actions,curr.target)}else{pending=null;toast('安排已变化，请重新预览')}drawChat();break
  case 'reject':pending=null;drawChat();break
@@ -682,12 +682,17 @@ function pulse(x){
   db.usage=db.usage.filter(k=>k.date>=shift(d,1-p().retain));dirty=true
  }
  let signals=[]
+ if(db.snooze&&db.snooze.at<=Date.now()){
+  const t=db.tasks.find(x=>x.id===db.snooze.id)
+  if(t&&!completed(t,db.snooze.date))signals.push({text:t.title,speak:t.voice,task:t.id,date:db.snooze.date})
+  db.snooze=null;dirty=true
+ }
  const once=(id,fn)=>{if(!db.reminded[id]){fn();db.reminded[id]=d;dirty=true}}
  for(let y of [d,shift(d,1)])for(let t of on(db,y)){
   if(!t.alert||!t.time||completed(t,y))continue
   const at=new Date(y+'T'+t.time).getTime()-(t.lead||0)*60000
   if(Date.now()>=at&&Date.now()-at<10*60000&&t.legacyLast!==y){
-   once(t.id+y+t.time+t.lead,()=>signals.push({text:t.time+' '+t.title,speak:t.voice}))
+   once(t.id+y+t.time+t.lead,()=>signals.push({text:t.time+' '+t.title,speak:t.voice,task:t.id,date:y}))
   }
  }
  if(p().news&&m>=p().am&&db.newsDay!==d&&eligible&&p().topics.length+p().sources.length>0)once('news'+d,()=>refreshNews(true))
@@ -707,7 +712,7 @@ function pulse(x){
   if(m===p().start)once('work'+d,()=>signals.push({text:'今天先做哪件事？'+(unplaced()[0]?.title||'看看今日安排。')}))
  }
  if(signals.length){
-  api('notify',{text:signals.map(y=>y.text).join('。')})
+  api('notify',{text:signals.map(y=>y.text).join('。'),kind:signals[0].task||'',query:signals[0].date||''})
   let spoken=signals.filter(y=>y.speak).map(y=>y.text)
   if(spoken.length&&p().speak&&eligible)readAloud(spoken.join('。'))
  }
@@ -727,6 +732,12 @@ window.deliver=(event,value)=>{
   return
  }
  if(!db)return
+ if(event==='noticeAction'){
+   let task=db.tasks.find(t=>t.id===value.id)
+   if(!task||completed(task,value.date))return
+   if(value.op==='done')toggleDone(task,value.date)
+   else{db.snooze={id:value.id,date:value.date,at:Date.now()+10*60000};save();toast('本次提醒已推迟 10 分钟')}
+ }
  if(event==='pulse')pulse(value)
  if(event==='shortcuts'){hotkeys=value;if(tab===4&&settings===1)render()}
  if(event==='feedback')toast(value)
@@ -750,10 +761,11 @@ window.deliver=(event,value)=>{
  if(event==='speechEnd'&&p().continuous&&chatOpen&&!voiceState&&p().reply&&now().getHours()>=9)api('record',{text:'auto'})
  if(event==='preview'&&$('[data-a=preview]'))$('[data-a=preview]').textContent=value?'结束预览':'加速预览 12 秒'
  if(event==='event'){
-  if(value==='palette'){if(chatOpen)run('chat');else openChat()}
+  if(value==='palette'){if(chatOpen&&$('#draft')===document.activeElement)run('chat');else openChat()}
   if(value==='today')go(0)
   if(value==='water')log(value)
   if(value==='mute')run('mute')
+  if(value==='undo')run('undo')
   if(value==='rest')toast('已开始休息，离开屏幕活动一下。')
   if(value==='complete'||value==='skip')log(value==='complete'?'rest':'skip',{title:value==='complete'?'确认休息':'紧急跳过'})
  }
