@@ -860,6 +860,9 @@ async function launch(){
    go(0);await ask('明天下午两点整理样本');await ask('把整理样本改到明天下午四点')
    if(db.tasks.length!==1||db.tasks[0].time!=='16:00')throw Error('日程改期失败')
    roll(stack,redo);if(db.tasks[0].time!=='14:00')throw Error('撤销失败')
+   for(const name of Object.keys(NativeArt)){
+    await new Promise((resolve,reject)=>{const image=new Image();image.onload=resolve;image.onerror=()=>reject(Error('主题图片加载失败 '+name));image.src=NativeArt[name]});
+   }
    await persist;api('test',{text:'PASS'})
   }catch(e){api('test',{text:e.message})}
  }

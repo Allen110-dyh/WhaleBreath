@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"github.com/wailsapp/go-webview2/pkg/edge"
@@ -71,8 +70,7 @@ func openRestViews(testing bool) {
 	if c[0] == "" {
 		c = tones["深海"]
 	}
-	art, _ := content.ReadFile("desktop/art/sceneDark" + fmt.Sprint(prefs.Theme) + ".png")
-	bg := "data:image/png;base64," + base64.StdEncoding.EncodeToString(art)
+	bg := assetOrigin + "/sceneDark" + fmt.Sprint(prefs.Theme) + ".png"
 	instruction, _ := json.Marshal(restText)
 	html := fmt.Sprintf(`<!doctype html><meta charset=utf-8><style>
  *{box-sizing:border-box}body{margin:0;height:100vh;display:grid;place-items:center;font:17px/1.65 "Segoe UI Variable","Microsoft YaHei UI",sans-serif;color:#f2f7fb;background:%s}
@@ -89,7 +87,7 @@ func openRestViews(testing bool) {
 		}
 		call("SetWindowPos", h, ^uintptr(0), uintptr(bounds[0]), uintptr(bounds[1]), uintptr(bounds[2]-bounds[0]), uintptr(bounds[3]-bounds[1]), 0x50)
 		v := edge.NewChromium()
-        v.SetErrorCallback(func(e error){fmt.Println("Rest window initialization:",e)})
+		v.SetErrorCallback(func(e error) { fmt.Println("Rest window initialization:", e) })
 		v.DataPath = filepathJoinRuntime()
 		item := &restView{window: h, view: v}
 		restingViews = append(restingViews, item)
@@ -110,6 +108,11 @@ func openRestViews(testing bool) {
 			call("DestroyWindow", h)
 			item.view = nil
 			continue
+		}
+		if err := mapDesktopAssets(v); err != nil {
+			closeRestViews()
+			fail("休息画面资源加载失败：" + err.Error())
+			return
 		}
 		configureRaster(v, h)
 		v.NavigateToString(html)

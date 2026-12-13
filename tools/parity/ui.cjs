@@ -4,8 +4,8 @@ const root=path.resolve(__dirname,'../..'),W=require(root+'/windows/desktop/core
 const source=root+'/windows/desktop',tmp=process.env.WHALE_UI_OUTPUT||fs.mkdtempSync(path.join(require('os').tmpdir(),'whaleflow-ui-'));
 let html=fs.readFileSync(source+'/shell.html','utf8').replaceAll('{{nonce}}','fixture');
 for(const f of fs.readdirSync(source).filter(x=>/\.(js|css)$/.test(x)))html=html.replaceAll('{{'+f+'}}',()=>fs.readFileSync(source+'/'+f,'utf8'));
-for(const n of ['logo','faces','whale'])html=html.replaceAll('{{'+n+'}}','data:image/png;base64,'+fs.readFileSync(source+'/art/'+n+'.png').toString('base64'));
-const artwork=Object.fromEntries(fs.readdirSync(source+'/art').filter(n=>/^(theme|scene|avatar)/.test(n)).map(n=>[n.replace(/\.png$/,''),'data:image/png;base64,'+fs.readFileSync(source+'/art/'+n).toString('base64')]));html=html.replaceAll('{{artwork}}',JSON.stringify(artwork));assert.ok(!html.includes('{{'));
+for(const n of ['logo','faces','whale'])html=html.replaceAll('{{'+n+'}}','https://assets.whaleflow.invalid/'+n+'.png');
+const artwork=Object.fromEntries(fs.readdirSync(source+'/art').filter(n=>/^(theme|scene|avatar)/.test(n)).map(n=>[n.replace(/\.png$/,''),'https://assets.whaleflow.invalid/'+n]));html=html.replaceAll('{{artwork}}',JSON.stringify(artwork));assert.ok(!html.includes('{{'));assert.ok(Buffer.byteLength(html)<1500000,'Native document resource budget');
 const demo=W.model();demo.prefs.model='fixture-model';demo.prefs.provider='OpenAI';demo.prefs.petSound=false;
 demo.dates=[0,1,2,3].map((x)=>({id:'d'+x,title:['毕业','分享会','论文初稿','复盘'][x],date:W.shift(W.day(new Date()),10+x),pinned:x===0}));
 const server=http.createServer((q,s)=>{s.setHeader('Content-Type','text/html;charset=utf-8');s.end(html)});
@@ -35,6 +35,11 @@ const mock=({demo,contract})=>{
  const page=await browser.newPage({viewport:{width:1090,height:740}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ await page.route('https://assets.whaleflow.invalid/**',route=>{
+  const name=new URL(route.request().url()).pathname.slice(1);
+  if(!/^(theme|scene|avatar|logo|faces|whale)[A-Za-z0-9]*\.png$/.test(name))return route.abort();
+  return route.fulfill({path:source+'/art/'+name,contentType:'image/png'});
+ });
  await page.addInitScript(mock,{demo,contract});
  await page.goto('http://127.0.0.1:'+server.address().port);
  await page.waitForSelector('.datecard');

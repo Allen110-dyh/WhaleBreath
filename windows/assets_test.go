@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"image/png"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -36,5 +39,44 @@ func TestCompanionAnimationAssets(t *testing.T) {
 				t.Fatal("Mac theme image dimensions")
 			}
 		}
+	}
+}
+
+func TestNativeDocumentResourceBudget(t *testing.T) {
+	html := desktopDocument("fixture")
+	if len(html) > 1500000 || strings.Contains(html, "{{") || strings.Contains(html, "data:image/png;base64,") {
+		t.Fatal("WebView2 document must stay below NavigateToString's 2 MB limit")
+	}
+	root := t.TempDir()
+	folder, err := prepareDesktopAssets(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := desktopAssetNames()
+	if len(names) < 28 {
+		t.Fatal("missing themed artwork")
+	}
+	for _, name := range names {
+		expected, _ := content.ReadFile("desktop/art/" + name)
+		got, err := os.ReadFile(filepath.Join(folder, name))
+		if err != nil || !bytes.Equal(got, expected) {
+			t.Fatal("artwork mismatch", name, err)
+		}
+		if strings.HasPrefix(name, "pet") {
+			t.Fatal("animation atlases must not be exposed to the page")
+		}
+	}
+	// Re-opening refreshes corrupt cache while preserving user files outside UI.
+	name := names[0]
+	if err := os.WriteFile(filepath.Join(folder, name), []byte("bad cache"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := prepareDesktopAssets(root); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(filepath.Join(folder, name))
+	expected, _ := content.ReadFile("desktop/art/" + name)
+	if !bytes.Equal(got, expected) {
+		t.Fatal("cache repair")
 	}
 }

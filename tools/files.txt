@@ -296,6 +296,8 @@ windows/imports.go
 windows/install_windows.go
 windows/model_content.go
 windows/model_error.go
+windows/native_assets_windows.go
+windows/native_document.go
 windows/native_windows.go
 windows/protocol.go
 windows/protocol_test.go

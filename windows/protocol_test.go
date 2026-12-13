@@ -182,3 +182,14 @@ func TestConnectionOptionsAndImportedDirectories(t *testing.T) {
 		t.Fatal("multimodal text conversion")
 	}
 }
+
+func TestMalformedToolArgumentsRetryWithoutExecuting(t *testing.T){
+ count:=0
+ server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  count++;arguments:="{}";if count==1{arguments="{"}
+  json.NewEncoder(w).Encode(map[string]any{"choices":[]any{map[string]any{"message":map[string]any{"role":"assistant","content":nil,"tool_calls":[]any{map[string]any{"id":"c","type":"function","function":map[string]string{"name":"get_app_status","arguments":arguments}}}}}}})
+ }));defer server.Close()
+ x:=Args{Provider:"自定义",Endpoint:server.URL+"/v1",Protocol:"chat",Model:"fixture",Input:[]map[string]any{{"role":"user","content":"查询状态"}},Tools:[]map[string]any{{"type":"function","name":"get_app_status","parameters":map[string]any{}}}}
+ value,e:=agentTurn(context.Background(),x,"fixture-token")
+ if e!=nil||len(value.(AgentReply).Calls)!=1||count!=2{t.Fatal("invalid arguments were not repaired before dispatch")}
+}

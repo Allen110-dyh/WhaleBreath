@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -21,8 +20,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-//go:embed desktop/*.html desktop/*.css desktop/*.js desktop/art/*
-var content embed.FS
 var view *edge.Chromium
 var dir string
 var data = defaults()
@@ -79,36 +76,6 @@ func fail(s string) {
 	}
 	alert(s)
 }
-func desktopDocument() string {
-	b, _ := content.ReadFile("desktop/shell.html")
-	r := string(b)
-	for _, name := range []string{"ui.css", "contract.js", "rules.js", "goals.js", "core.js", "learning.js", "brief.js", "tools.js", "automation.js", "assistant.js", "ui.js", "flow.js", "experience.js", "experience-ui.js"} {
-		x, err := content.ReadFile("desktop/" + name)
-		if err != nil {
-			panic(err)
-		}
-		r = strings.ReplaceAll(r, "{{"+name+"}}", string(x))
-	}
-	art := map[string]string{}
-	entries, _ := content.ReadDir("desktop/art")
-	for _, f := range entries {
-		if (strings.HasPrefix(f.Name(), "theme") || strings.HasPrefix(f.Name(), "scene") || strings.HasPrefix(f.Name(), "avatar")) && strings.HasSuffix(f.Name(), ".png") {
-			if data, e := content.ReadFile("desktop/art/" + f.Name()); e == nil {
-				art[strings.TrimSuffix(f.Name(), ".png")] = "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
-			}
-		}
-	}
-	bytes, _ := json.Marshal(art)
-	r = strings.ReplaceAll(r, "{{artwork}}", string(bytes))
-	for _, n := range []string{"logo", "faces", "whale"} {
-		x, err := content.ReadFile("desktop/art/" + n + ".png")
-		if err != nil {
-			panic(err)
-		}
-		r = strings.ReplaceAll(r, "{{"+n+"}}", "data:image/png;base64,"+base64.StdEncoding.EncodeToString(x))
-	}
-	return strings.ReplaceAll(r, "{{nonce}}", auth)
-}
 func boot() {
 	nonce := make([]byte, 24)
 	if _, err := rand.Read(nonce); err != nil {
@@ -118,7 +85,7 @@ func boot() {
 	v := edge.NewChromium()
 	v.DataPath = filepath.Join(dir, "Runtime")
 	v.SetErrorCallback(func(e error) {
-        fmt.Fprintln(os.Stderr,"WebView2 initialization:",e)
+		fmt.Fprintln(os.Stderr, "WebView2 initialization:", e)
 		if !ready {
 			fatalInit = true
 		}
@@ -142,6 +109,10 @@ func boot() {
 		return
 	}
 	view = v
+	if err := mapDesktopAssets(v); err != nil {
+		fail("无法加载本地主题资源：" + err.Error())
+		return
+	}
 	configureRaster(v, mainWindow)
 	v.SetBackgroundColour(0, 0, 0, 0)
 	if settings, e := v.GetSettings(); e == nil {
@@ -150,7 +121,7 @@ func boot() {
 		settings.PutAreHostObjectsAllowed(false)
 	}
 	v.Resize()
-	v.NavigateToString(desktopDocument())
+	v.NavigateToString(desktopDocument(auth))
 }
 func route(m Message) {
 	if m.Op == "init" {
