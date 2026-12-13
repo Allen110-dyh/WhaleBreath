@@ -412,6 +412,12 @@ func action(id int) {
 		if restText == "" {
 			restText = "离开桌面，活动一下。"
 		}
+		_, front := foreground()
+		if prefs.KeepVideo && (fullscreen() || category(front) == "娱乐") {
+			show(popup, false)
+			push("event", "rest")
+			return
+		}
 		notify(restText, false)
 		if prefs.CareSpeak && !silent() {
 			speak(restText, "")

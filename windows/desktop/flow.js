@@ -706,10 +706,16 @@ function pulse(x){
    if(p().speak)readAloud(text,true)
   })
  }
- if(p().coaching!==false&&p().nudgeLimit!==0&&eligible){
-  if(m===p().sleep)once('sleep'+d,()=>signals.push({text:'到了计划入睡时间。写下明天的第一步。'}))
-  if(m==='00:00')once('late'+d,()=>signals.push({text:'已经过零点，先收尾休息吧。'}))
-  if(m===p().start)once('work'+d,()=>signals.push({text:'今天先做哪件事？'+(unplaced()[0]?.title||'看看今日安排。')}))
+ if(p().coaching!==false&&eligible&&signals.length===0){
+  const limit=Math.max(0,Math.min(8,p().nudgeLimit??2))
+  if(db.coach?.date!==d)db.coach={date:d,count:0,at:0}
+  const tip=m==='00:00'?'已经过零点，先收尾休息吧。'
+    :m===p().sleep?'到了计划入睡时间。写下明天的第一步。'
+    :m===p().start?'今天先做哪件事？'+(unplaced()[0]?.title||'看看今日安排。')
+    :x.mode==='频繁切换'&&x.activeWindow?'最近切换窗口比较频繁，先把手头这一步做完。':''
+  if(tip&&db.coach.count<limit&&Date.now()-db.coach.at>=45*60000){
+   db.coach.count++;db.coach.at=Date.now();dirty=true;signals.push({text:tip})
+  }
  }
  if(signals.length){
   api('notify',{text:signals.map(y=>y.text).join('。'),kind:signals[0].task||'',query:signals[0].date||''})

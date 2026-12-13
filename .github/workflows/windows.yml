@@ -53,6 +53,23 @@ jobs:
           $target=Join-Path $env:LOCALAPPDATA 'Programs\WhaleBreath\WhaleBreath.exe'
           $link=Join-Path ([Environment]::GetFolderPath('Programs')) '鲸井有条.lnk'
           $doc=Join-Path $data 'workspace-v3.json'
+          # The floating pet is also a top-level window. Bind to the main window by class, title and PID.
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Desktop {
+              [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+              static extern IntPtr FindWindow(string cls,string title);
+              [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+              [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+              [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr h);
+              public static bool Ready(uint pid) {
+                  var h=FindWindow("WhaleBreath.Main","鲸井有条");
+                  uint owner;
+                  return h!=IntPtr.Zero && GetWindowThreadProcessId(h,out owner)!=0 && owner==pid && IsWindowVisible(h) && !IsHungAppWindow(h);
+              }
+          }
+          '@
           function Get-WhaleProcess { Get-Process WhaleBreath -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target } }
           foreach ($launch in @('.\WhaleBreath-Setup-x64.exe',$link,'.\WhaleBreath-Setup-x64.exe')) {
             $started=Start-Process $launch -PassThru
@@ -64,9 +81,9 @@ jobs:
                   Write-Host "target $(Test-Path $target) shortcut $(Test-Path $link) workspace $(Test-Path $doc) setupExited $($started.HasExited)"
                   Get-Process 'WhaleBreath*' -ErrorAction SilentlyContinue | Format-Table Name,Id,Responding,MainWindowTitle
                 }
-                if ($p.MainWindowTitle -eq '鲸井有条' -and (Test-Path $doc)) { break }
+                if ($p -and [Desktop]::Ready($p.Id) -and (Test-Path $doc)) { break }
               }
-              if (!$p -or !$p.Responding -or $p.MainWindowTitle -ne '鲸井有条') {throw 'Missing desktop window'}
+              if (!$p -or ![Desktop]::Ready($p.Id)) {throw 'Missing desktop window'}
               if ((Get-FileHash $legacy).Hash -ne $before) {throw 'Legacy plan changed'}
               $db=Get-Content $doc -Raw | ConvertFrom-Json
               if ($db.tasks[0].title -ne 'SampleMigration' -or $db.prefs.work -ne 47) {throw 'Migration failed'}

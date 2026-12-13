@@ -58,7 +58,6 @@ func category(app string) string {
 	return "其他"
 }
 
-var lastNudge time.Time
 var lastCare = map[string]time.Time{}
 var lastBatch time.Time
 var lastReminder time.Time
@@ -167,10 +166,7 @@ func tick() {
 	if mode == "工作" {
 		cat = "科研"
 	}
-	if mode == "频繁切换" && time.Since(lastNudge) > 45*time.Minute && !blocking && !rhythm.Prompt && prefs.NudgeLimit > 0 {
-		lastNudge = now
-		notify("最近切换窗口比较频繁，先把手头这一步做完。", false)
-	}
+
 	if blocking && rhythm.Until.IsZero() {
 		rhythm.Last = now
 	}
@@ -187,7 +183,7 @@ func tick() {
 	}
 	note := rhythm.tick(now, effective, &data)
 	if !restBefore.IsZero() && rhythm.Until.IsZero() {
-		if prefs.AutoReturn {
+		if reminderID == "" {
 			show(popup, false)
 		}
 
@@ -235,7 +231,10 @@ func tick() {
 	if !rhythm.Until.IsZero() {
 		mode = "休息"
 		cat = "休息"
-		if !blocking && call("IsWindowVisible", popup) != 0 && time.Since(alertTime) > time.Second {
+		if prefs.KeepVideo && reminderID == "" && (full || category(app) == "娱乐") {
+			show(popup, false)
+		}
+		if reminderID == "" && !blocking && call("IsWindowVisible", popup) != 0 && time.Since(alertTime) > time.Second {
 			set(noticeLabel, fmt.Sprintf("休息中 · 还剩 %02d:%02d\n%s", int(time.Until(rhythm.Until).Minutes()), int(time.Until(rhythm.Until).Seconds())%60, restText))
 		}
 	}
@@ -243,7 +242,7 @@ func tick() {
 		stopYarn()
 	}
 	updatePet()
-	push("pulse", map[string]any{"app": app, "category": cat, "mode": mode, "active": rhythm.Active, "remaining": max(0, time.Until(rhythm.Until).Seconds()), "activeWindow": !blocking && idle < 60, "changed": changed, "protected": blocking})
+	push("pulse", map[string]any{"app": app, "category": cat, "mode": mode, "active": rhythm.Active, "remaining": max(0, time.Until(rhythm.Until).Seconds()), "activeWindow": !blocking && idle < 60, "changed": changed, "protected": blocking || away || rhythm.Prompt || !rhythm.Until.IsZero()})
 	if now.Unix()%30 == 0 {
 		b, _ := json.Marshal(struct {
 			Stamp  int64

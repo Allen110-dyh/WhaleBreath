@@ -52,7 +52,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldfl
 
 运行语言与日历测试时需 Node.js 22 或更新版本。构建只需 Go，首次构建需下载 go.sum 锁定的依赖。运行时使用 Windows 自带的 WebView2。可选语音包见 [Windows 指南](windows/README.md)。
 
-Windows 下载包以 WhaleBreath-Setup- 开头时执行当前用户安装，使用系统 PowerShell 创建开始菜单快捷方式。若企业策略禁用快捷方式，可从个人程序目录启动。改名为 WhaleBreath.exe 可作为便携程序运行，存档位置保持不变。请在 Windows 真机运行安装包及 `--self-test` 并核对托盘、锁屏、休息和更新流程。
+Windows 下载包以 WhaleBreath-Setup- 开头时执行当前用户安装，使用 Windows Shell 的 Unicode 接口创建开始菜单快捷方式。若企业策略禁用快捷方式，可从个人程序目录启动。改名为 WhaleBreath.exe 可作为便携程序运行，存档位置保持不变。请在 Windows 真机运行安装包及 `--self-test` 并核对托盘、锁屏、休息和更新流程。
 
 ## 维护者更新
 
