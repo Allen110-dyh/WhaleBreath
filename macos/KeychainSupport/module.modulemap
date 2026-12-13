@@ -1,0 +1,5 @@
+module WhaleKeychainSupport {
+    header "WhaleKeychainSupport.h"
+    link framework "Security"
+    export *
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "aaa",
+    "kind": "water",
+    "text": "去接杯水吧。"
+  },
+  {
+    "id": "aae",
+    "kind": "eye",
+    "text": "闭上眼睛放松。"
+  },
+  {
+    "id": "aaw",
+    "kind": "eye",
+    "text": "每隔 20 分钟，在 20 英尺距离的物体上聚焦 20 秒。"
+  },
+  {
+    "id": "aaf",
+    "kind": "stretch",
+    "text": "伸展双腿。"
+  },
+  {
+    "id": "aag",
+    "kind": "stretch",
+    "text": "伸展你的手臂。"
+  },
+  {
+    "id": "aak",
+    "kind": "stretch",
+    "text": "从椅子上站起来伸展身体。"
+  },
+  {
+    "id": "aba",
+    "kind": "stretch",
+    "text": "改变你的坐姿。"
+  },
+  {
+    "id": "abe",
+    "kind": "stretch",
+    "text": "甩甩手，让自己放松一下。"
+  },
+  {
+    "id": "aam",
+    "kind": "smile",
+    "text": "花点时间想想你欣赏的东西。"
+  },
+  {
+    "id": "aan",
+    "kind": "smile",
+    "text": "花一点时间为了活着而微笑。"
+  },
+  {
+    "id": "aap",
+    "kind": "smile",
+    "text": "闭上眼睛，去数你的呼吸。"
+  },
+  {
+    "id": "aay",
+    "kind": "smile",
+    "text": "一次只做一件事。"
+  }
+]
