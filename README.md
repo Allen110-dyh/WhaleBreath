@@ -1,8 +1,8 @@
 <h1 align="center">小鲸换气 WhaleBreath</h1>
 
 <p align="center">
-  <strong>一句话排日程，久坐时提醒你起身。</strong><br>
-  基础功能可离线使用，无需注册。
+  <strong>给懒惰的 J 人，也给想变得更强的你</strong><br>
+  爱做规划，懒得填日历？跟小鲸说。
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/screenshots/today.jpeg"><img src="docs/screenshots/today.jpeg" width="860" alt="今日 · 倒数日、下一项待办、明天的建议安排和早晚报摘要"></a>
+  <a href="docs/screenshots/today.jpeg"><img src="docs/screenshots/today.jpeg" width="384" alt="今日 · 倒数日、下一项待办、明天的建议安排和早晚报摘要"></a>
 </p>
 
 <p align="center"><sub>macOS 版界面 · 点击截图可查看大图<br>日程、课题、天气、资讯和健康记录均为虚构示例。</sub></p>
@@ -36,6 +36,8 @@
 </details>
 
 ## 先试两分钟
+
+小鲸换气能帮你安排日程，也会在久坐时提醒你起身。基础功能可离线使用，无需注册。
 
 1. **记一件事。** Mac 在「计划」输入“明天下午两点整理读书卡片”。Windows 在「待办」填入事项，时间填 `14:00` 表示下一次下午两点，留空即可先记入未排期清单。
 2. **加一个倒数日。** 试试“读书分享会”。Mac 在「今日 → 倒数日」点「添加」，Windows 在「倒数日」输入日期，例如 `2030-05-01`。
@@ -79,16 +81,13 @@
 ### 课题对话
 
 <p align="center">
-  <a href="docs/screenshots/research-conversation.jpeg"><img src="docs/screenshots/research-conversation.jpeg" width="860" alt="建课题、记录当前进展、按日期拆分三个研究目标"></a>
-</p>
-
-<p align="center">
-  <a href="docs/screenshots/research-recap.jpeg"><img src="docs/screenshots/research-recap.jpeg" width="860" alt="补充导师反馈、卡点和下一步，追问上次做到哪里"></a>
+  <a href="docs/screenshots/research-conversation.jpeg"><img src="docs/screenshots/research-conversation.jpeg" width="384" alt="建课题、记录当前进展、按日期拆分三个研究目标"></a>
+  <a href="docs/screenshots/research-recap.jpeg"><img src="docs/screenshots/research-recap.jpeg" width="384" alt="补充导师反馈、卡点和下一步，追问上次做到哪里"></a>
 </p>
 
 ### 健康与主题
 
-用五维雷达查看本周习惯，在「设置 → 通用与外观」选择陪伴你的猫咪或晴海主题。
+试着把“我想多读书”变成“每周读书 3 天”。在「健康与成长」设好周目标，周末看看自己读了几天。想换个伙伴，就到「设置 → 通用与外观」选一只猫或晴海主题。
 
 <p align="center">
   <a href="docs/screenshots/health.jpeg"><img src="docs/screenshots/health.jpeg" width="384" alt="健康与成长 · 科研、体能、自护、休息和阅读的周进度"></a>
