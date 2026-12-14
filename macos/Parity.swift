@@ -203,6 +203,7 @@ import ImageIO
     "butlerFields":ButlerField.allCases.map{["id":$0.rawValue,"title":$0.title]},
     "agentTools":AgentTools.functions+[AgentTools.preferences],"agentInstructions":LifePlanAgent.contract,
     "modelProtocols":ModelWire.allCases.map{["id":$0.rawValue,"title":$0.title]},
+    "typography":AppTypography.exported,
     "layout":["sidebar":170,"drawer":344,"dockedWidth":1040,"maxContent":1100,"margin":24,"gap":16,"inset":18,"radius":16],
     "radar":records,"toolCases":toolTests,"briefCases":briefCases,"speechCases":speechCases,"goalCases":goalCases,"axisCases":axisCases,"weekCases":weekCases,"learningCases":learningCases,"flowCases":flowCases]
   try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)

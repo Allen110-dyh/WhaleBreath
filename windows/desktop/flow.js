@@ -787,6 +787,7 @@ window.deliver=(event,value)=>{
   if(value==='rest')toast('已开始休息，离开屏幕活动一下。')
   if(value==='complete'||value==='skip')log(value==='complete'?'rest':'skip',{title:value==='complete'?'确认休息':'紧急跳过'})
  }
+ if(event==='noticePlacement'){Object.assign(p(),value);save()}
  if(event==='petChange'){
   Object.assign(p(),value);save()
   if('theme'in value||'asleep'in value)render()
@@ -863,7 +864,11 @@ async function launch(){
    for(const name of Object.keys(NativeArt)){
     await new Promise((resolve,reject)=>{const image=new Image();image.onload=resolve;image.onerror=()=>reject(Error('主题图片加载失败 '+name));image.src=NativeArt[name]});
    }
-   await persist;api('test',{text:'PASS'})
+   await document.fonts.ready;
+   await Promise.all([document.fonts.load('13px "Whale Noto"','当前任务'),document.fonts.load('13px "Whale Inter"','Planning 10:30')]);
+   const style=selector=>getComputedStyle(document.querySelector(selector));
+   const proof={width:innerWidth,dpr:devicePixelRatio,body:parseFloat(getComputedStyle(document.documentElement).fontSize),control:parseFloat(style('#top button').fontSize),sidebar:parseFloat(style('.nav').fontSize),heading:parseFloat(style('.title h2').fontSize),fonts:Array.from(document.fonts).filter(f=>f.family.includes('Whale')).every(f=>f.status==='loaded')};
+   await persist;api('test',{text:'PASS',query:JSON.stringify(proof)})
   }catch(e){api('test',{text:e.message})}
  }
 }

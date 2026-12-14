@@ -69,7 +69,7 @@ struct TodaySpace: View {
             VStack(alignment:.leading,spacing:7) {
                 Text(now,format:.dateTime.month().day().weekday().locale(AppStrings.locale))
                     .font(.system(size:15,weight:.medium))
-                Text(greeting(now)).font(.system(size:36,weight:.semibold)).accessibilityAddTraits(.isHeader)
+                Text(greeting(now)).font(.system(size:AppTypography.heroTitle,weight:.semibold)).accessibilityAddTraits(.isHeader)
                 ViewThatFits(in:.horizontal) {
                     HStack(spacing:12){AttentionBadge(host:host);weather}.fixedSize(horizontal:true,vertical:false)
                     VStack(alignment:.leading,spacing:7){AttentionBadge(host:host);weather}

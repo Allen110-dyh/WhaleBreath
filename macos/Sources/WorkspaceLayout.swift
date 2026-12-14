@@ -133,7 +133,7 @@ struct CardHeading<Trailing: View>: View {
             Image(systemName:symbol)
                 .font(.system(size:15,weight:.medium)).foregroundStyle(.tint)
                 .frame(width:20,height:20)
-            Text(L(title)).font(.system(size:16,weight:.semibold)).accessibilityAddTraits(.isHeader)
+            Text(L(title)).font(.system(size:AppTypography.cardTitle,weight:.semibold)).accessibilityAddTraits(.isHeader)
             Spacer(minLength:8)
             trailing()
         }.frame(minHeight:WorkspaceLayout.headingHeight)

@@ -45,6 +45,7 @@ type Settings struct {
 	BargeIn, Continuous                                                                                         bool
 	Tone, Terms                                                                                                 string
 	Work, Rest, Away, Grace, Focus, Pause, Theme, PetSize, CatVolume, Volume, Sensitivity, Exercise             int
+	NoticeX, NoticeY                                                                                            *int
 	PetX, PetY                                                                                                  *int
 	QuietTo                                                                                                     int64
 	PauseSeconds, Speed                                                                                         float64

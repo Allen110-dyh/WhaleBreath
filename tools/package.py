@@ -39,10 +39,10 @@ def reviewed():
                 ((name.startswith('windows/desktop/art/') and p.suffix in {'.wav','.png'}) or
                  (name.startswith('windows/') and p.suffix in {'.cjs','.html','.css','.ps1'}) or
                  p.suffix in {'.cjs','.swift','.modulemap','.h','.go','.py','.mod','.js','.txt','.md','.sh','.cmd','.command','.applescript'} or
-                 name in json_files or name=='macos/Info.plist' or
+                 name in json_files or name=='macos/Info.plist' or name in {'windows/desktop/fonts/InterVariable.woff2','windows/desktop/fonts/NotoSansSC.woff2'} or
                  (name.startswith('macos/Resources/CatSounds/') and p.suffix=='.wav')),name)
         b=p.read_bytes()
-        limit=2_500_000 if name.startswith('windows/desktop/art/pet') and name.endswith('.png') else 2_000_000
+        limit=10_000_000 if name=='windows/desktop/fonts/NotoSansSC.woff2' else 2_500_000 if name.startswith('windows/desktop/art/pet') and name.endswith('.png') else 2_000_000
         require(len(b)<limit,name)
         scan(name,b)
         yield name,b

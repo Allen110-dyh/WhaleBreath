@@ -32,6 +32,7 @@ struct LifeWorkspace: View {
         }
         .background(LifeGlassBackdrop().ignoresSafeArea())
         .foregroundStyle(.primary)
+        .font(.system(size:AppTypography.body))
         .symbolRenderingMode(.hierarchical)
         .buttonStyle(WhaleCapsuleButtonStyle())
         .animation(reduceMotion ? nil:LifeMotion.spring,value:host.section)
@@ -56,7 +57,7 @@ struct LifeWorkspace: View {
             VStack(spacing:0) {
                 HStack {
                     Text(L(host.section.rawValue))
-                        .font(.system(size:21,weight:.semibold)).accessibilityAddTraits(.isHeader)
+                        .font(.system(size:AppTypography.pageTitle,weight:.semibold)).accessibilityAddTraits(.isHeader)
                         .fixedSize()
                     Spacer(minLength:0)
                     // A transient success message must never push a control out from under the pointer.
@@ -121,7 +122,7 @@ struct LifeWorkspace: View {
                 Image(nsImage:CompanionMark.sidebar).resizable().interpolation(.high)
                     .frame(width:31,height:31).accessibilityHidden(true)
                 Text(L("鲸鲸有条"))
-            }.font(.system(size:17,weight:.semibold))
+            }.font(.system(size:AppTypography.brand,weight:.semibold))
                 .frame(height:36).padding(.leading,11).padding(.top,8).padding(.bottom,12)
             ForEach(LifeSection.allCases) { section in
                 let selected=host.section==section
@@ -134,7 +135,7 @@ struct LifeWorkspace: View {
                             .foregroundStyle(selected ? Color.accentColor : .secondary)
                         Text(L(section.rawValue))
                     }
-                    .font(.system(size:13,weight:selected ? .semibold:.medium))
+                    .font(.system(size:AppTypography.sidebar,weight:selected ? .semibold:.medium))
                     .padding(.horizontal,11).frame(maxWidth:.infinity,minHeight:38,alignment:.leading)
                     .contentShape(Rectangle())
                     .background {

@@ -13,7 +13,7 @@ import (
 // Themes remain native local resources. NavigateToString is limited to 2 MB.
 // Keeping images outside the document also avoids base64 copies at every launch.
 //
-//go:embed desktop/*.html desktop/*.css desktop/*.js desktop/*.json desktop/*.ps1 desktop/*.py desktop/art/*
+//go:embed desktop/*.html desktop/*.css desktop/*.js desktop/*.json desktop/*.ps1 desktop/*.py desktop/art/* desktop/fonts/*
 var content embed.FS
 
 const assetHost = "assets.whaleflow.invalid"
@@ -37,7 +37,7 @@ func prepareDesktopAssets(root string) (string, error) {
 	if err := os.MkdirAll(folder, 0700); err != nil {
 		return "", err
 	}
-	files := map[string]string{"language-data.js": "desktop/language-data.js"}
+	files := map[string]string{"language-data.js": "desktop/language-data.js", "InterVariable.woff2": "desktop/fonts/InterVariable.woff2", "NotoSansSC.woff2": "desktop/fonts/NotoSansSC.woff2"}
 	for _, name := range desktopAssetNames() {
 		files[name] = "desktop/art/" + name
 	}
@@ -61,7 +61,7 @@ func prepareDesktopAssets(root string) (string, error) {
 func desktopDocument(nonce string) string {
 	b, _ := content.ReadFile("desktop/shell.html")
 	r := string(b)
-	for _, name := range []string{"ui.css", "language.js", "contract.js", "rules.js", "goals.js", "core.js", "learning.js", "brief.js", "tools.js", "automation.js", "assistant.js", "ui.js", "flow.js", "experience.js", "experience-ui.js"} {
+	for _, name := range []string{"ui.css", "design.css", "visual.js", "language.js", "contract.js", "rules.js", "goals.js", "core.js", "learning.js", "brief.js", "tools.js", "automation.js", "assistant.js", "ui.js", "flow.js", "experience.js", "experience-ui.js"} {
 		x, err := content.ReadFile("desktop/" + name)
 		if err != nil {
 			panic(err)

@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{nonce}}'; style-src 'unsafe-inline'; font-src https://assets.whaleflow.invalid; img-src data: https://assets.whaleflow.invalid; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<style>{{design.css}}</style>
+<style>
+*{box-sizing:border-box}button{border:0;cursor:pointer}button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}html{background:transparent}body{margin:0;padding:0;display:block;height:auto;overflow:hidden;background:transparent}
+#card{padding:17px 18px 15px;border-radius:16px;background:var(--notice-panel,#f7fafbeF);border:1px solid var(--notice-edge,#ffffffb0);color:var(--text);min-height:94px}
+header{display:flex;align-items:center;gap:9px;min-height:23px;user-select:none;cursor:grab}
+.badge{width:27px;height:27px;display:grid;place-items:center;border-radius:9px;background:rgb(var(--rgb)/.12);color:var(--brand);flex:none}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+h1{font-size:14px;line-height:20px;font-weight:600;letter-spacing:0;flex:1;margin:0}
+header button{padding:0;min-height:23px;width:23px;flex:none;border-radius:50%;color:var(--sub);background:transparent}
+header button:hover{background:rgb(var(--rgb)/.1)}
+#quiet{font-size:10px;line-height:16px;color:var(--sub);padding:1px 6px;border:1px solid var(--edge);border-radius:20px}
+#text{font-size:14px;line-height:20px;color:var(--sub);margin:10px 0 0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+#actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:13px}
+#actions button{font-size:12px;line-height:16px;min-height:27px;padding:5px 11px}
+#actions button.primary{background:var(--brand);color:var(--notice-on-accent,#fff)}
+#actions button.minor{background:transparent;color:var(--sub);padding:4px 3px}
+#actions button.view{margin-left:auto;background:transparent;color:var(--brand)}
+.collapsed #text,.collapsed #actions{display:none}
+@media(prefers-reduced-motion:no-preference){#card{animation:appear .16s ease-out}@keyframes appear{from{opacity:0;transform:translateY(3px)}}}
+</style></head><body><main id="card">
+<header id="drag"><span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" id="icon"><path d="M5 16V10a7 7 0 0 1 14 0v6l2 3H3l2-3M9 21h6"/></svg></span><h1 id="title"></h1><span id="quiet" hidden></span>
+<button data-action="collapse" aria-label="收起提醒" title="收起提醒"><svg viewBox="0 0 24 24"><path id="chevron" d="m6 14 6-6 6 6"/></svg></button>
+<button data-action="close" aria-label="关闭提醒" title="关闭提醒"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+</header><p id="text"></p><div id="actions"></div></main>
+<script nonce="{{nonce}}">
+const nonce='{{nonce}}';let sequence=0,collapsed=false,language='zh',lastHeight=0;
+const send=(action,extra={})=>chrome.webview.postMessage(JSON.stringify({nonce,sequence,action,...extra}));
+const labels={zh:{close:'关闭提醒',collapse:'收起提醒',expand:'展开提醒',quiet:'静音'},en:{close:'Close reminder',collapse:'Collapse reminder',expand:'Expand reminder',quiet:'Muted'}};
+function resize(){const h=Math.ceil(document.querySelector('#card').getBoundingClientRect().height);if(h!==lastHeight){lastHeight=h;send('resize',{height:h})}requestAnimationFrame(()=>send('painted',{height:h,collapsed,fonts:Array.from(document.fonts).every(f=>f.status==='loaded')}))}
+function render(data){
+ const fresh=sequence!==data.sequence;sequence=data.sequence;language=data.language==='en'?'en':'zh';
+ document.documentElement.lang=language;document.body.classList.toggle('dark',data.dark);
+ for(const [key,value]of Object.entries(data.palette||{}))document.documentElement.style.setProperty('--'+key,value);
+ document.querySelector('#title').textContent=data.title;document.querySelector('#text').textContent=data.text;
+ const quiet=document.querySelector('#quiet');quiet.hidden=!data.quiet;quiet.textContent=labels[language].quiet;
+ document.querySelector('[data-action=close]').title=labels[language].close;
+ document.querySelector('[data-action=close]').setAttribute('aria-label',labels[language].close);
+ if(fresh)collapsed=false;
+ const fold=document.querySelector('[data-action=collapse]');fold.title=labels[language][collapsed?'expand':'collapse'];fold.setAttribute('aria-label',fold.title);
+ document.querySelector('#chevron').setAttribute('d',collapsed?'m6 10 6 6 6-6':'m6 14 6-6 6 6');
+ document.body.classList.toggle('collapsed',collapsed);
+ const actions=document.querySelector('#actions');actions.replaceChildren();
+ for(const item of data.actions||[]){const b=document.createElement('button');b.type='button';b.textContent=item.title;b.className=item.style||'';b.dataset.command=String(item.id);actions.append(b)}
+ document.fonts.ready.then(()=>requestAnimationFrame(resize));
+}
+document.addEventListener('click',e=>{
+ const command=e.target.closest('[data-command]');if(command){send('command',{command:+command.dataset.command});return}
+ const button=e.target.closest('[data-action]');if(!button)return;
+ if(button.dataset.action==='collapse'){collapsed=!collapsed;document.body.classList.toggle('collapsed',collapsed);document.querySelector('#chevron').setAttribute('d',collapsed?'m6 10 6 6 6-6':'m6 14 6-6 6 6');button.title=labels[language][collapsed?'expand':'collapse'];button.setAttribute('aria-label',button.title);resize()}
+ else send('close');
+});
+document.querySelector('#drag').addEventListener('pointerdown',e=>{if(!e.target.closest('button'))send('drag')});
+send('ready');
+</script></body></html>

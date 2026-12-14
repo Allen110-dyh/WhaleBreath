@@ -80,3 +80,14 @@ func TestNativeDocumentResourceBudget(t *testing.T) {
 		t.Fatal("cache repair")
 	}
 }
+
+func TestBundledFontCache(t *testing.T) {
+ folder,e:=prepareDesktopAssets(t.TempDir())
+ if e!=nil{t.Fatal(e)}
+ for _,name:=range []string{"InterVariable.woff2","NotoSansSC.woff2"}{
+  shipped,e:=content.ReadFile("desktop/fonts/"+name)
+  if e!=nil||!bytes.HasPrefix(shipped,[]byte("wOF2")){t.Fatal("Missing offline font",name,e)}
+  cached,e:=os.ReadFile(filepath.Join(folder,name))
+  if e!=nil||!bytes.Equal(shipped,cached){t.Fatal("Font cache mismatch",name,e)}
+ }
+}

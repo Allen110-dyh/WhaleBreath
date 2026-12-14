@@ -73,6 +73,13 @@ func send(h uintptr, m uint32, a, b uintptr) uintptr {
 	return ret
 }
 func set(h uintptr, text string) {
+	if h == noticeLabel && h != 0 {
+		noticeText = text
+		if noticeWanted {
+			queueNotification()
+		}
+		return
+	}
 	v := w(text)
 	call("SetWindowTextW", h, ptr(v))
 	runtime.KeepAlive(v)
@@ -96,6 +103,9 @@ func alert(s string) {
 	runtime.KeepAlive(b)
 }
 func show(h uintptr, yes bool) {
+	if noticeShow(h, yes) {
+		return
+	}
 	v := 0
 	if yes {
 		v = 5
@@ -103,6 +113,9 @@ func show(h uintptr, yes bool) {
 	call("ShowWindow", h, u(v))
 }
 func create(parent uintptr, cls, label string, style, ex uintptr, x, y, width, height, id int) uintptr {
+	if parent == popup && parent != 0 {
+		style &^= 0x10000000
+	}
 	if cls == "BUTTON" {
 		label = uiText(label)
 	}

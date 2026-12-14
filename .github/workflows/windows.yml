@@ -39,6 +39,8 @@ jobs:
           New-Item -ItemType Directory $env:WHALE_UI_OUTPUT -Force | Out-Null
           node ../tools/parity/ui.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node ../tools/parity/visual.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Prepare default online voice without an account
         run: |
           $env:WHALE_TEST_ONLINE_SETUP='1'
@@ -47,11 +49,14 @@ jobs:
           Remove-Item Env:WHALE_TEST_ONLINE_SETUP
       - name: Build and run isolated native UI on Windows
         run: |
+          $env:WHALE_UI_OUTPUT=Join-Path $env:RUNNER_TEMP 'whaleflow-ui'
           $env:CGO_ENABLED='0'
           go build -trimpath -buildvcs=false -o WhaleBreath.exe .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          .\WhaleBreath.exe --self-test
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($dpi in @(96,120,144,192)) {
+            .\WhaleBreath.exe --self-test "--test-dpi=$dpi"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
           go build -trimpath -buildvcs=false -ldflags="-s -w -H=windowsgui" -o WhaleBreath-Setup-x64.exe .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $job=Start-Process .\WhaleBreath-Setup-x64.exe -ArgumentList '--self-test' -PassThru -Wait

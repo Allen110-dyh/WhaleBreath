@@ -7,10 +7,17 @@ import (
 
 // Exposes only generated artwork, never the user's plan or credential directory.
 // DENY_CORS permits image display but denies scripted cross-origin resource reads.
+var mappedAssetFolder string
+
 func mapDesktopAssets(v *edge.Chromium) error {
-	folder, err := prepareDesktopAssets(dir)
-	if err != nil {
-		return err
+	folder := mappedAssetFolder
+	if folder == "" {
+		var err error
+		folder, err = prepareDesktopAssets(dir)
+		if err != nil {
+			return err
+		}
+		mappedAssetFolder = folder
 	}
 	mapping := v.GetICoreWebView2_3()
 	if mapping == nil {

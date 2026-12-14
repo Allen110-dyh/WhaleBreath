@@ -10,6 +10,24 @@ html=html.replaceAll('{{english}}',()=>fs.readFileSync(source+'/language.json','
 const demo=W.model();demo.prefs.model='fixture-model';demo.prefs.provider='OpenAI';demo.prefs.petSound=false;
 demo.dates=[0,1,2,3].map((x)=>({id:'d'+x,title:['毕业','分享会','论文初稿','复盘'][x],date:W.shift(W.day(new Date()),10+x),pinned:x===0}));
 const server=http.createServer((q,s)=>{s.setHeader('Content-Type','text/html;charset=utf-8');s.end(html)});
+async function typography(page){
+ await page.evaluate(()=>document.fonts.ready);
+ const proof=await page.evaluate(()=>{
+  const style=s=>getComputedStyle(document.querySelector(s)),box=s=>document.querySelector(s).getBoundingClientRect();
+  const workspace=box('#workspace'),column=box('#view .content');
+  return {body:parseFloat(style('body').fontSize),bodyLine:parseFloat(style('body').lineHeight),
+   control:parseFloat(style('#view .content>.segment button').fontSize),sidebar:parseFloat(style('.nav').fontSize),
+   sidebarRow:box('.nav').height,pageTitle:parseFloat(style('#top h1').fontSize),cardTitle:parseFloat(style('.card h2').fontSize),
+   width:column.width,leading:column.x-workspace.x,available:workspace.width,
+   faces:[...document.fonts].map(f=>({family:f.family,status:f.status})),
+   overflow:document.querySelector('#view').scrollWidth>document.querySelector('#view').clientWidth};
+ });
+ for(const key of ['body','bodyLine','control','sidebar','sidebarRow','pageTitle','cardTitle'])assert.equal(proof[key],contract.typography[key],'Mac typography '+key);
+ assert.equal(proof.width,2*Math.floor(Math.min(contract.layout.maxContent,Math.max(0,proof.available-2*contract.layout.margin))/2));
+ assert.equal(proof.leading,Math.floor((proof.available-proof.width)/2));
+ assert.equal(proof.overflow,false);
+ for(const name of ['Whale Inter','Whale Noto'])assert.ok(proof.faces.some(f=>f.family===name&&f.status==='loaded'),'Offline font loaded: '+name);
+}
 const mock=({demo,contract})=>{
  let rev=0;window.rpc=[];window.saved=demo;window.agentReplies=[];
  window.chrome??={};
@@ -38,6 +56,7 @@ const mock=({demo,contract})=>{
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.route('https://assets.whaleflow.invalid/**',route=>{
   const name=new URL(route.request().url()).pathname.slice(1);
+  if(name==='InterVariable.woff2'||name==='NotoSansSC.woff2')return route.fulfill({path:source+'/fonts/'+name,contentType:name.endsWith('.woff2')?'font/woff2':'font/ttf'});
   if(name==='language-data.js')return route.fulfill({path:source+'/language-data.js',contentType:'application/javascript'});
   if(!/^(theme|scene|avatar|logo|faces|whale)[A-Za-z0-9]*\.png$/.test(name))return route.abort();
   return route.fulfill({path:source+'/art/'+name,contentType:'image/png'});
@@ -45,18 +64,20 @@ const mock=({demo,contract})=>{
  await page.addInitScript(mock,{demo,contract});
  await page.goto('http://127.0.0.1:'+server.address().port);
  await page.waitForSelector('.datecard');
+ await page.evaluate(()=>document.fonts.ready);
  assert.equal(await page.locator('.datecard').count(),3);
  await page.getByRole('button',{name:/展开|其余/}).last().click();
  assert.equal(await page.locator('.datecard').count(),4);
  for(let i=0;i<5;i++){await page.evaluate(i=>go(i),i);assert.ok((await page.locator('#view').innerText()).length>10)}
  for(let i=0;i<6;i++){
   await page.evaluate(i=>{settings=i;go(4)},i);
-  assert.equal(await page.locator('#view .segment .sel').innerText(),['通用与外观','声音与播报','早晚报','作息提醒','智能管家','连接设置'][i]);
+  assert.equal(await page.locator('#view .content>.segment .sel').innerText(),['通用与外观','声音与播报','早晚报','作息提醒','智能管家','连接设置'][i]);
   await page.screenshot({path:tmp+'/settings-'+i+'.png'});
  }
  await page.evaluate(()=>{settings=0;go(4)});
  for(let i=0;i<6;i++){
   await page.locator('[data-a="theme:'+i+'"]').last().click();
+  await typography(page);
   const sizes=await page.locator('.theme-option').evaluateAll(es=>es.map(x=>Math.round(x.getBoundingClientRect().height)));
   assert.equal(new Set(sizes).size,1);
  }
@@ -150,11 +171,11 @@ const mock=({demo,contract})=>{
  for(let i=0;i<6;i++){
   await page.evaluate(i=>{settings=i;go(4)},i);
   await page.waitForTimeout(20);
-  assert.equal(await page.locator('#view .segment .sel').innerText(),['General','Voice','Briefings','Wellbeing','Assistant','Connections'][i]);
+  assert.equal(await page.locator('#view .content>.segment .sel').innerText(),['General','Voice','Briefings','Wellbeing','Assistant','Connections'][i]);
   assert.equal(await page.locator('#view').evaluate(x=>x.scrollWidth<=x.clientWidth),true);
  }
  await page.evaluate(()=>{settings=0;go(4)});
- await page.locator('[name="p.dark"]').selectOption('浅色');
+ await page.locator('[data-pref="dark"][data-value="浅色"]').click();
  assert.equal(await page.evaluate(()=>db.prefs.dark),'浅色');
  for(let i=0;i<6;i++){
   await page.locator('[data-a="theme:'+i+'"]').last().click();
@@ -186,6 +207,6 @@ const mock=({demo,contract})=>{
  assert.equal((await page.locator('[data-a="tab:0"]').innerText()).trim(),'今日');
  assert.equal(await page.evaluate(()=>db.tasks.find(t=>t.id==='language-user-title').title),'计划');
  assert.deepEqual(errors,[]);
- console.log('PASS UI theme alignment, 6 settings pages, context, linked task cards, atomic changes, failed writes, older undo, recording closure, audio controls and 3 widths');
+ console.log('PASS Mac typography contract and offline fonts in 6 themes and 2 languages; UI theme alignment, 6 settings pages, context, linked task cards, atomic changes, failed writes, older undo, recording closure, audio controls and 3 widths');
  await browser.close();server.close();
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;setTimeout(()=>process.exit(1),500)});

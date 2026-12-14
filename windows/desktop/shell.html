@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{nonce}}'; style-src 'unsafe-inline'; img-src data: https://assets.whaleflow.invalid; media-src blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{nonce}}'; style-src 'unsafe-inline'; img-src data: https://assets.whaleflow.invalid; font-src https://assets.whaleflow.invalid; media-src blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>鲸鲸有条</title>
 <style>{{ui.css}}</style>
+<style>{{design.css}}</style>
 <style>:root{--faces:url('{{faces}}');--logo:url('{{logo}}');--whale:url('{{whale}}')}</style>
 </head>
 <body>
@@ -41,4 +42,7 @@ const NativeArt={{artwork}};
 {{experience.js}}
 ;
 {{experience-ui.js}}
+;
+{{visual.js}}
+DesktopVisual.observe();
 </script></body></html>

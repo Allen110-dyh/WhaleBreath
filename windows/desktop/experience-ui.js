@@ -40,6 +40,9 @@ paint=function(){
 const baseMascot=mascot;
 mascot=function(i=p().theme){return p().avatar==='隐藏'?'':baseMascot(p().avatar==='流体小鲸'?5:i)};
 const onlineVoiceChoices=()=>voices.slice(1).map((value,i)=>[value,p().language==='en'?value:(MacContract.edgeVoices?.[i]?.name||value)]);
+function settingChoices(key,title,values){
+ return '<div class="setting-choice-row"><span>'+esc(title)+'</span><div class="segment choice-segment" role="radiogroup" aria-label="'+esc(title)+'">'+values.map(item=>{const [value,label]=Array.isArray(item)?item:[item,item];return '<button type="button" role="radio" data-pref="'+key+'" data-value="'+esc(value)+'" aria-checked="'+(p()[key]===value)+'" tabindex="'+(p()[key]===value?0:-1)+'" class="'+(p()[key]===value?'sel':'')+'">'+esc(label)+'</button>'}).join('')+'</div></div>';
+}
 const settingNumber=(key,title,lo,hi,step=1)=>row(title,input('p.'+key,p()[key],'','number',`min="${lo}" max="${hi}" step="${step}"`));
 function themePicker(){
  const scheme=document.body.classList.contains('dark')?'Dark':'Light';
@@ -49,15 +52,16 @@ options=function(){
  const h=seg('set',settingsPages,settings);
  switch(settings){
  case 0:return h+card('主题',themePicker()+empty('选小猫会同步桌面伙伴。鲸娘陪你看今日和休息提醒，桌面保留上一只猫。')+
- option('dark','明暗模式',['跟随系统','浅色','深色'])+option('avatar','陪伴头像',['跟随主题','流体小鲸','隐藏'])+
- toggle('hideTaskbar','隐藏任务栏图标')+toggle('startDashboard','启动时打开主窗口')+toggle('armed','启动时开始陪伴')+toggle('startup','登录时启动')+toggle('motion','动态效果'),'','设置')+
+ '<div class="inner-divider"></div><div class="theme-preferences"><div class="appearance-options">'+
+ settingChoices('dark','明暗模式',['跟随系统','浅色','深色'])+settingChoices('avatar','陪伴头像',['跟随主题','流体小鲸','隐藏'])+
+ '</div><div class="launch-options">'+toggle('hideTaskbar','隐藏任务栏图标')+toggle('startDashboard','启动时打开主窗口')+toggle('armed','启动时开始陪伴')+'</div></div>','','设置')+
  card('',option('language','界面语言',[['zh','中文'],['en','English']])+empty('更改语言不会翻译或改写你的计划、笔记和对话。'),'','设置')+
- card('桌面小猫',option('pet','出现时机',['常驻','仅休息','隐藏'])+row('选择小猫',btn('catPicker','换只猫'))+
+ card('桌面小猫',settingChoices('pet','出现时机',[['常驻','桌面常驻'],['仅休息','仅休息时'],['隐藏','隐藏']])+row('选择小猫',btn('catPicker','换只猫'))+
  settingNumber('petSize','大小 %',80,125,5)+toggle('showPetTools','常显互动按钮')+toggle('petSound','小猫声音')+settingNumber('catVolume','小猫音量 %',0,100)+
  empty('点鼻子听猫叫，摸头听呼噜，拖动身体换位置。右键打开换猫面板。')+row('位置',btn('resetPet','移回右下角')),'','星')+
- card('天气与数据',row('天气城市',btn('city',esc(p().city||'搜索城市')))+row('日程与健康记录',btn('calendarImport','导入日历')+btn('workout','导入运动')),'','日');
+ card('天气与数据',row('天气城市',btn('city',esc(p().city||'搜索城市')))+row('日程与健康记录',btn('calendarImport','导入日历')+btn('workout','导入运动')),'','日')+card('', '<details><summary>更多通用设置</summary>'+toggle('startup','登录时启动')+toggle('motion','动态效果')+'</details>','','设置');
  case 1:return h+card('定时静音',row(Date.now()<p().quietTo?'当前临时静音中':'按本机时间执行',btn('mute',Date.now()<p().quietTo?'结束临时静音':'临时静音'))+
- toggle('quietEnabled','启用定时静音')+timeField('quietStart','开始')+timeField('quietEnd','结束')+empty('静音优先于闹钟、语音播报、提示音和小猫叫声；文字提醒保留。')+empty('支持跨夜；开始和结束相同表示全天静音。临时静音独立生效。')+toggle('speak','日程语音提醒和定时播报')+toggle('careSpeak','休息时语音提醒喝水、护眼等')+toggle('reply','朗读小鲸的回答')+toggle('continuous','连续对话，答完后再听一句'),'','麦')+
+ toggle('quietEnabled','启用定时静音')+'<div class="quiet-clocks">'+field('开始',input('p.quietStart',p().quietStart,'','time'))+field('结束',input('p.quietEnd',p().quietEnd,'','time'))+'</div>'+empty('静音优先于闹钟、语音播报、提示音和小猫叫声；文字提醒保留。')+empty('支持跨夜；开始和结束相同表示全天静音。临时静音独立生效。')+toggle('speak','日程语音提醒和定时播报')+toggle('careSpeak','休息时语音提醒喝水、护眼等')+toggle('reply','朗读小鲸的回答')+toggle('continuous','连续对话，答完后再听一句'),'','麦')+
  card('语音输入',option('recordKey','全局录音　'+esc(hotkeys.mic||''),['Ctrl+Shift+R','Ctrl+Alt+R','Ctrl+Shift+Space','关闭'])+option('paletteKey','指令条　'+esc(hotkeys.palette||''),['Ctrl+Shift+K','Ctrl+Alt+K','Alt+Shift+Space','关闭'])+
  toggle('automaticVoice','停顿后自动发送')+settingNumber('pauseSeconds','等候停顿（秒）',1,10,.5)+row('默认等候 3.5 秒，可随时手动发送',btn('resetTiming','恢复默认'))+
  toggle('bargeIn','语音对话中允许说「暂停播报」或「下一条」'),'','麦')+

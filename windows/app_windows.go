@@ -117,6 +117,7 @@ func boot() {
 	v.SetBackgroundColour(0, 0, 0, 0)
 	if settings, e := v.GetSettings(); e == nil {
 		settings.PutAreDevToolsEnabled(false)
+		settings.PutIsZoomControlEnabled(false)
 		settings.PutAreDefaultContextMenusEnabled(false)
 		settings.PutAreHostObjectsAllowed(false)
 	}
@@ -198,6 +199,10 @@ func route(m Message) {
 			}
 		}
 	case "appearance":
+		noticeDark = x.Enabled
+		if noticeWanted {
+			queueNotification()
+		}
 		var dark int32
 		if x.Enabled {
 			dark = 1
@@ -276,6 +281,7 @@ func route(m Message) {
 			if x.Text != "PASS" || len(lastDoc) == 0 {
 				fail("Window test failed " + x.Text)
 			}
+			verifyNativeTypography(x.Query)
 			stored, e := os.ReadFile(filepath.Join(dir, "workspace-v3.json"))
 			if e != nil || string(stored) != string(lastDoc) {
 				fail("storage")
@@ -313,8 +319,7 @@ func route(m Message) {
 			closeRestViews()
 			rhythm.Until = oldUntil
 			fmt.Println("PASS full-screen rest windows open and close")
-			fmt.Println("PASS native UI, persistence, settings, DPAPI, tray resources")
-			action(903)
+			beginNotificationTest(func() { fmt.Println("PASS native UI, persistence, settings, DPAPI, tray resources"); action(903) })
 		}
 	case "cancelAgent":
 		for id, cancel := range chatJobs {
@@ -395,6 +400,9 @@ func applyPrefs(p Settings) {
 	data.Voice = p.Chime
 	data.DisableYarn = p.BreakMode != "主题动画" || p.Pet == "隐藏" && p.Theme != 5 || p.Asleep && p.Theme != 5
 	bindKeys()
+	if noticeWanted {
+		queueNotification()
+	}
 	if data.DisableYarn && animation.preview.IsZero() {
 		stopYarn()
 	}
@@ -478,11 +486,9 @@ func notify(text string, forBreak bool) {
 	show(startBtn, forBreak)
 	show(snoozeBtn, forBreak && !rhythm.Delayed)
 	show(skipBtn, forBreak)
-	var area [4]int32
-	call("SystemParametersInfoW", 48, 0, ptr(&area[0]), 0)
-	if call("IsWindowVisible", popup) == 0 {
-		call("SetWindowPos", popup, ^uintptr(0), u(max(0, int(area[2])-462)), u(max(0, int(area[3])-225)), 0, 0, 0x51)
-	}
+	noticeWanted = true
+	noticeSequence++
+	queueNotification()
 	if data.Voice && !silent() {
 		cue("soft")
 	}
@@ -587,6 +593,12 @@ func action(id int) {
 	}
 }
 func procedure(h uintptr, m uint32, a, b uintptr) uintptr {
+	if notificationMessage(h, m, a, b) {
+		return 0
+	}
+	if h == popup && m == 0x14 {
+		return 1
+	}
 	if dpiMessage(h, m, a, b) {
 		return 0
 	}
@@ -674,6 +686,9 @@ func procedure(h uintptr, m uint32, a, b uintptr) uintptr {
 			stopYarn()
 		}
 		if h == popup {
+			if recording() {
+				cancelRecording()
+			}
 			if popupBreak && !rhythm.Delayed {
 				action(910)
 			} else {
@@ -691,6 +706,7 @@ func procedure(h uintptr, m uint32, a, b uintptr) uintptr {
 	case 2:
 		if h == mainWindow {
 			quitting = true
+			hideNotification()
 			stopYarn()
 			hidePet()
 			stopSpeech()
@@ -721,6 +737,7 @@ func main() {
 	runtime.LockOSThread()
 	prepareDPI()
 	testMode = len(os.Args) > 1 && os.Args[1] == "--self-test"
+	applyTestDPI()
 	if !testMode && install() {
 		return
 	}
@@ -774,7 +791,8 @@ func main() {
 		fail("无法注册窗口")
 		return
 	}
-	font = makeFont(16, 400)
+	font = makeFont(12, 500)
+	titleFont = makeFont(14, 400)
 	width := min(1090, int(call("GetSystemMetrics", 0))*96/scale-32)
 	height := min(740, int(call("GetSystemMetrics", 1))*96/scale-64)
 	class := "WhaleBreath.Main"
@@ -786,8 +804,11 @@ func main() {
 	dwm := syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 	dwm.Call(mainWindow, 33, ptr(&rounded), 4)
 	dwm.Call(mainWindow, 38, ptr(&material), 4)
-	popup = create(0, class, "小鲸提醒", 0xcc0000, 0x80, 10, 10, 448, 195, 0)
+	popup = create(0, class, "鲸鲸有条 · 提醒", 0x80000000, 0x08000080, 10, 10, 406, 170, 0)
+	dwm.Call(popup, 33, ptr(&rounded), 4)
+	dwm.Call(popup, 38, ptr(&material), 4)
 	noticeLabel = create(popup, "STATIC", "", child, 0, 14, 10, 406, 84, 0)
+	send(noticeLabel, 0x30, titleFont, 1)
 	startBtn = create(popup, "BUTTON", "休息", child|tab, 0, 12, 101, 80, 34, 901)
 	snoozeBtn = create(popup, "BUTTON", "稍后 5 分", child|tab, 0, 99, 101, 99, 34, 910)
 	skipBtn = create(popup, "BUTTON", "紧急跳过", child|tab, 0, 204, 101, 99, 34, 911)

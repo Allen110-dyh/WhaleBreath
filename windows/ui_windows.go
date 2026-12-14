@@ -261,7 +261,7 @@ func tick() {
 		show(popup, false)
 		popupBreak = false
 	}
-	if !popupBreak && rhythm.Until.IsZero() && now.Sub(alertTime) > 20*time.Second {
+	if !popupBreak && !recording() && rhythm.Until.IsZero() && now.Sub(alertTime) > 20*time.Second {
 		show(popup, false)
 	}
 	if !rhythm.Until.IsZero() {

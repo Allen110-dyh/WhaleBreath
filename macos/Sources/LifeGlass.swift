@@ -127,7 +127,7 @@ struct WhaleCapsuleButtonStyle: ButtonStyle {
         let palette=theme.colors(scheme)
         let shape=Capsule()
         configuration.label
-            .font(.system(size: 12, weight: prominent ? .semibold : .medium))
+            .font(.system(size: AppTypography.control, weight: prominent ? .semibold : .medium))
             .symbolRenderingMode(.hierarchical)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
@@ -165,7 +165,7 @@ struct LifeSegments<Value: Hashable>: View {
                 Button {
                     withAnimation(reduceMotion ? nil : LifeMotion.spring) { selection=item }
                 } label: {
-                    Text(L(name(item))).lineLimit(1).font(.system(size: 12, weight: selection==item ? .semibold : .medium))
+                    Text(L(name(item))).lineLimit(1).font(.system(size: AppTypography.control, weight: selection==item ? .semibold : .medium))
                         .fixedSize(horizontal:true,vertical:false)
                         .padding(.horizontal,values.count>4 ? 4:10).padding(.vertical,6).frame(maxWidth:.infinity)
                         .contentShape(Capsule())

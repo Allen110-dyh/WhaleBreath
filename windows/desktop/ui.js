@@ -16,7 +16,7 @@ const field=(l,c)=>`<label class="form">${l}${c}</label>`
 const box=(k,t,v)=>`<label><input name="${k}" type=checkbox ${v?'checked':''}> ${esc(t)}</label>`
 const row=(label,html)=>`<div class="line"><div class="grow">${label}</div>${html}</div>`
 const option=(k,t,opts)=>row(t,select('p.'+k,opts,p()[k]))
-const toggle=(k,t)=>row(t,box('p.'+k,'',p()[k]))
+const toggle=(k,t)=>`<label class="toggle-row"><input name="p.${esc(k)}" type="checkbox" ${p()[k]?'checked':''}><span>${esc(t)}</span></label>`
 const number=(k,t,min,max)=>row(t,input('p.'+k,p()[k],'','number',`min="${min}" max="${max}" style="width:108px"`))
 const timeField=(k,t)=>row(t,input('p.'+k,p()[k],'','time'))
 const nav=['今日','计划','早晚报','健康与成长','设置'],modes=['待办','三日','周','月','课题'],healthPages=['今日习惯','本周进展','日记与练习'],settingsPages=['通用与外观','声音与播报','早晚报','作息提醒','智能管家','连接设置']
@@ -43,6 +43,7 @@ function sidebar(){
  return `<div class=brand><i class=logo></i><span>鲸鲸有条</span></div>`+nav.map((n,i)=>btn('tab:'+i,ico(n)+'<span>'+n+'</span>','nav '+(i===tab?'on':''),n)).join('')+`<div class=foot><p class=sub>主题 · ${AppI18n.translate(cats[p().theme],p().language)} · ${AppI18n.translate(themes[p().theme],p().language)}</p><div class=row style="margin-top:12px;gap:7px">${cats.map((n,i)=>`<button class="dot ${p().theme===i?'sel':''}" style="--c:${team[i]}" data-a="theme:${i}" title="${n}" aria-label="${n}"></button>`).join('')}</div></div>`
 }
 function render(keep=true){
+ if(typeof DesktopVisual!=='undefined')DesktopVisual.apply();
  const main=$('#view'),y=keep?main.scrollTop:0,grid=$('.daygrid'),top=keep&&grid?grid.scrollTop:null
  paint();$('#nav').innerHTML=sidebar()
  $('#top').innerHTML=`<h1 class=grow>${nav[tab]}</h1>${stack.length?bare('undo','撤销'):''}${redo.length?bare('redo','重做'):''}${btn('model',ico('模型')+'<span class=tabText>选择模型</span>','','选择模型')}${primary('chat',ico('聊')+'随口说')}`
