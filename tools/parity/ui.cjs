@@ -27,6 +27,7 @@ async function typography(page){
  assert.equal(proof.width,2*Math.floor(Math.min(contract.layout.maxContent,Math.max(0,proof.available-2*contract.layout.margin))/2));
  assert.equal(proof.leading,Math.floor((proof.available-proof.width)/2));
  assert.equal(proof.overflow,false);
+ const dot=await page.locator('#nav .dot').first().boundingBox();assert.equal(dot.width,dot.height,'Theme shortcut stays circular');
  const palette=contract.palettes[proof.theme][proof.dark?'dark':'light'];
  assert.equal(proof.palette.brand,palette.accent);assert.equal(proof.palette.sky,palette.sky);assert.equal(proof.palette.horizon,palette.horizon);
  for(const name of ['Whale Inter','Whale Noto'])assert.ok(proof.faces.some(f=>f.family===name&&f.status==='loaded'),'Offline font loaded: '+name);

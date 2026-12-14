@@ -169,3 +169,7 @@ body.dark{--glass-base:#191a1e}
 .card:has([name="p.language"]) .line{justify-content:flex-start}
 .card:has([name="p.language"]) .line>.grow{flex:none}
 .theme-scene{border-radius:10px}
+
+.dot{min-height:0;width:18px;height:18px;padding:0;border-radius:50%}
+.launch-options{gap:7px}
+.launch-options .toggle-row{min-height:18px;padding:0}
