@@ -5,8 +5,8 @@ import (
 	"github.com/wailsapp/go-webview2/pkg/edge"
 )
 
-// Exposes only generated artwork, never the user's plan or credential directory.
-// DENY_CORS permits image display but denies scripted cross-origin resource reads.
+// Exposes only bundled public UI resources, never plans or credentials.
+// Font loading requires CORS from NavigateToString's about:blank origin.
 var mappedAssetFolder string
 
 func mapDesktopAssets(v *edge.Chromium) error {
@@ -24,5 +24,5 @@ func mapDesktopAssets(v *edge.Chromium) error {
 		return errors.New("请更新 Microsoft Edge WebView2 Runtime")
 	}
 	defer mapping.Release()
-	return mapping.SetVirtualHostNameToFolderMapping(assetHost, folder, edge.COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS)
+	return mapping.SetVirtualHostNameToFolderMapping(assetHost, folder, edge.COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW)
 }
