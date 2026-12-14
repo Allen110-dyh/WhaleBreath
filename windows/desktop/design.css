@@ -151,3 +151,21 @@ body[data-page="4"] #view .content>.segment button{flex:1;padding-left:4px;paddi
 .quiet-clocks{display:flex;gap:22px;align-items:center;padding:5px 0}
 .quiet-clocks .form{display:flex;align-items:center;gap:8px;font-size:var(--type-body);color:var(--text)}
 @container(max-width:659px){.theme-preferences{grid-template-columns:1fr}.launch-options{gap:6px}}
+
+/* The native Mac glass uses the theme's sky/horizon over a system material. */
+body{--glass-base:#efeff1;background:linear-gradient(135deg,color-mix(in srgb,var(--sky) 46%,var(--glass-base)),color-mix(in srgb,var(--horizon) 46%,var(--glass-base)),color-mix(in srgb,var(--sky) 46%,var(--glass-base)))}
+body.dark{--glass-base:#191a1e}
+#nav{background:linear-gradient(135deg,color-mix(in srgb,var(--sky) 66%,var(--glass-base)),color-mix(in srgb,var(--horizon) 66%,var(--glass-base)),color-mix(in srgb,var(--sky) 66%,var(--glass-base)))}
+.card{background:linear-gradient(#ffffff2b,#ffffff2b),color-mix(in srgb,var(--sky) 32%,#f4f4f6e8);border:.75px solid #ffffffad;box-shadow:0 3px 9px #00000011}
+.dark .card{background:linear-gradient(#ffffff05,#ffffff05),color-mix(in srgb,var(--sky) 36%,#222328e8);border-color:#ffffff30;box-shadow:0 3px 9px #00000021}
+.theme-option{padding:5px;gap:7px;border-radius:12px;border:.5px solid rgb(var(--option-rgb,var(--rgb))/.16);background:rgb(var(--option-rgb,var(--rgb))/.025)}
+.theme-option.selected{outline:0;border:1.5px solid rgb(var(--option-rgb,var(--rgb))/.88);padding:4px;background:rgb(var(--option-rgb,var(--rgb))/.11)}
+.theme-option>span:last-of-type{height:18px;padding:0;display:flex;align-items:center}
+.selected-mark{right:11px;top:11px;width:17px;height:17px;line-height:17px}
+#view .segment{gap:0}
+#view .segment button{padding-top:5px;padding-bottom:5px;min-height:26px}
+#view .line{padding-top:3px;padding-bottom:3px}
+
+.card:has([name="p.language"]) .line{justify-content:flex-start}
+.card:has([name="p.language"]) .line>.grow{flex:none}
+.theme-scene{border-radius:10px}

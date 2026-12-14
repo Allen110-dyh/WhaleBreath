@@ -13531,10 +13531,10 @@
   "defaults": {
     "autonomy": {
       "coachingDimensions": [
+        "research",
+        "joy",
         "body",
         "horizon",
-        "joy",
-        "research",
         "selfCare"
       ],
       "coachingTone": "scientific",
@@ -19630,6 +19630,98 @@
     {
       "id": "gemini",
       "title": "Gemini 原生"
+    }
+  ],
+  "palettes": [
+    {
+      "dark": {
+        "accent": "#F0CE9F",
+        "button": "#594433",
+        "horizon": "#413F38",
+        "sky": "#292825"
+      },
+      "id": "paper",
+      "light": {
+        "accent": "#604732",
+        "button": "#594433",
+        "horizon": "#E7DDC9",
+        "sky": "#FBF7EC"
+      }
+    },
+    {
+      "dark": {
+        "accent": "#95E7C0",
+        "button": "#186746",
+        "horizon": "#365747",
+        "sky": "#112E28"
+      },
+      "id": "forest",
+      "light": {
+        "accent": "#136647",
+        "button": "#186746",
+        "horizon": "#D0EACA",
+        "sky": "#F0F7E9"
+      }
+    },
+    {
+      "dark": {
+        "accent": "#CEBEFF",
+        "button": "#6041AF",
+        "horizon": "#43317C",
+        "sky": "#201C3D"
+      },
+      "id": "cosmos",
+      "light": {
+        "accent": "#6033AB",
+        "button": "#6041AF",
+        "horizon": "#C6B6FA",
+        "sky": "#F1ECFF"
+      }
+    },
+    {
+      "dark": {
+        "accent": "#FFB1CB",
+        "button": "#AC315D",
+        "horizon": "#653048",
+        "sky": "#361D30"
+      },
+      "id": "berry",
+      "light": {
+        "accent": "#9A2755",
+        "button": "#AC315D",
+        "horizon": "#F9C3D4",
+        "sky": "#FFF0F3"
+      }
+    },
+    {
+      "dark": {
+        "accent": "#FFB18A",
+        "button": "#A6441E",
+        "horizon": "#783A34",
+        "sky": "#40222A"
+      },
+      "id": "amber",
+      "light": {
+        "accent": "#9C431B",
+        "button": "#A6441E",
+        "horizon": "#FFC393",
+        "sky": "#FFF2DF"
+      }
+    },
+    {
+      "dark": {
+        "accent": "#85DBFF",
+        "button": "#096698",
+        "horizon": "#194866",
+        "sky": "#102D46"
+      },
+      "id": "tide",
+      "light": {
+        "accent": "#08639C",
+        "button": "#096698",
+        "horizon": "#ACE4F8",
+        "sky": "#E5F6FF"
+      }
     }
   ],
   "radar": [
@@ -32969,7 +33061,7 @@
           "done": [
             "2030-05-08"
           ],
-          "id": "A64C4CAE-84FF-4892-9360-7DA91F8AE0FA",
+          "id": "11004A97-854D-48D1-8E71-50D13A90959B",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33046,7 +33138,7 @@
           "done": [
             "2030-05-10"
           ],
-          "id": "19031B0B-5009-4798-B01F-13531EE214A2",
+          "id": "43F7574C-60A0-4EF8-BC7F-98AD61F05D33",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33123,7 +33215,7 @@
           "done": [
             "2030-05-10"
           ],
-          "id": "2D45BAA8-22ED-40BE-AF84-D5C9A2734834",
+          "id": "D97B0D2D-A273-4E2F-91DB-EAE737864938",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33200,7 +33292,7 @@
           "done": [
             "2030-05-10"
           ],
-          "id": "E40111B9-512A-4FCA-80A8-A208A97CCC36",
+          "id": "BB0977AC-FA5C-47AC-AFFD-364BA326EEDF",
           "kind": "event",
           "minutes": 60,
           "repeat": "单次",
@@ -33217,7 +33309,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 2,
-          "id": "A3510A67-769B-45EF-9118-4BC8EAB5150F",
+          "id": "03310F24-12A9-4531-909B-84C9D6C5E12A",
           "kind": "posture",
           "title": "体态检查"
         }
@@ -33285,7 +33377,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 3,
-          "id": "2EF7EAF1-83F4-49B2-B8DB-12F6A184FD68",
+          "id": "C91639DC-B36A-41DF-8DD1-C16A6B0C187B",
           "kind": "smile",
           "title": "微笑"
         }
@@ -33353,7 +33445,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 2,
-          "id": "ABC35106-185E-48C4-963B-22DE600FD5ED",
+          "id": "857EF370-06BD-4494-B738-63F1F18A45EB",
           "kind": "skinAM",
           "title": "晨间护肤"
         },
@@ -33361,7 +33453,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 2,
-          "id": "5CEFB04D-B802-46D2-93EE-CB135A8EC29D",
+          "id": "AA16193B-4A95-435A-9BBA-AA3D518774C2",
           "kind": "skinPM",
           "title": "晚间护肤"
         }
@@ -33491,7 +33583,7 @@
             "2030-05-08",
             "2030-05-10"
           ],
-          "id": "ACEB623B-01C5-4F52-B9FA-58BDE8081016",
+          "id": "25C6EC0A-8AC3-403A-986F-D1DC2FBB5B06",
           "kind": "task",
           "minutes": 60,
           "repeat": "每天",
@@ -33568,7 +33660,7 @@
           "done": [
             "2030-05-10"
           ],
-          "id": "C323DC00-042E-4E75-8416-F073E3C49B4E",
+          "id": "3AD71CC4-4677-44FB-B37D-35068A390FC0",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33641,7 +33733,7 @@
           "date": "2030-05-10",
           "domain": 0,
           "done": [],
-          "id": "F2EC3F32-BDB2-490D-83E2-E97363783E70",
+          "id": "92A780F1-CBE8-47E5-AF92-AB138E6E9CE8",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33727,7 +33819,7 @@
           "done": [
             "2030-05-11"
           ],
-          "id": "DAC70031-70FC-49F9-ACB6-869474501C98",
+          "id": "4011FDE0-D409-4049-AD18-3E03B34B2528",
           "kind": "task",
           "minutes": 60,
           "repeat": "单次",
@@ -33744,7 +33836,7 @@
           "at": 1904605200000,
           "date": "2030-05-10",
           "domain": 2,
-          "id": "94675121-1809-4B4A-850F-A733FF38F7C6",
+          "id": "3C9963BE-486A-4C90-8542-AECB29007A18",
           "kind": "meds",
           "title": "服药或补剂"
         }

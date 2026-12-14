@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"github.com/wailsapp/go-webview2/pkg/edge"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -48,8 +50,14 @@ func configureRaster(v *edge.Chromium, h uintptr) {
 		if testDPI > 0 {
 			dpi = testDPI
 		}
-		c.PutRasterizationScale(float64(dpi) / 96)
 		c.PutShouldDetectMonitorScaleChanges(testDPI == 0)
+		// v1.0.23 passes a pointer here, but the COM setter expects a double by value.
+		factor := float64(dpi) / 96
+		hr, _, _ := c.Vtbl.PutRasterizationScale.Call(ptr(c), uintptr(math.Float64bits(factor)))
+		actual, err := c.GetRasterizationScale()
+		if hr != 0 || err != nil || math.Abs(actual-factor) > .001 {
+			fail(fmt.Sprintf("WebView2 rasterization: wanted %.2f, actual %.2f, HRESULT %x (%v)", factor, actual, hr, err))
+		}
 		c.Vtbl.Release.Call(ptr(c))
 	}
 }

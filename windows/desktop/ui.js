@@ -43,9 +43,8 @@ function sidebar(){
  return `<div class=brand><i class=logo></i><span>鲸鲸有条</span></div>`+nav.map((n,i)=>btn('tab:'+i,ico(n)+'<span>'+n+'</span>','nav '+(i===tab?'on':''),n)).join('')+`<div class=foot><p class=sub>主题 · ${AppI18n.translate(cats[p().theme],p().language)} · ${AppI18n.translate(themes[p().theme],p().language)}</p><div class=row style="margin-top:12px;gap:7px">${cats.map((n,i)=>`<button class="dot ${p().theme===i?'sel':''}" style="--c:${team[i]}" data-a="theme:${i}" title="${n}" aria-label="${n}"></button>`).join('')}</div></div>`
 }
 function render(keep=true){
- if(typeof DesktopVisual!=='undefined')DesktopVisual.apply();
  const main=$('#view'),y=keep?main.scrollTop:0,grid=$('.daygrid'),top=keep&&grid?grid.scrollTop:null
- paint();$('#nav').innerHTML=sidebar()
+ paint();if(typeof DesktopVisual!=='undefined')DesktopVisual.apply();$('#nav').innerHTML=sidebar()
  $('#top').innerHTML=`<h1 class=grow>${nav[tab]}</h1>${stack.length?bare('undo','撤销'):''}${redo.length?bare('redo','重做'):''}${btn('model',ico('模型')+'<span class=tabText>选择模型</span>','','选择模型')}${primary('chat',ico('聊')+'随口说')}`
  main.innerHTML=`<div class=content>${[home,planner,briefing,wellness,options][tab]()}</div>`
  main.scrollTop=y

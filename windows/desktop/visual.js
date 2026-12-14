@@ -4,7 +4,16 @@ const DesktopVisual=(()=>{
   const width=2*Math.floor(Math.min(1100,Math.max(0,available-48))/2);
   return {width,leading:Math.floor((available-width)/2)};
  }
- function apply(){
+ function palette(){
+  if(typeof db==='undefined'||!db||!MacContract.palettes)return;
+  const dark=document.body.classList.contains('dark'),scheme=dark?'dark':'light',all=MacContract.palettes;
+  const selected=all[Math.max(0,Math.min(all.length-1,p().theme))][scheme],style=document.body.style;
+  const rgb=hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)).join(' ');
+  for(const [key,value]of Object.entries(selected))style.setProperty('--'+(key==='accent'?'brand':key==='button'?'action':key),value);
+  style.setProperty('--rgb',rgb(selected.accent));
+  all.forEach((theme,i)=>style.setProperty('--theme-'+i,rgb(theme[scheme].accent)));
+ }
+ function apply(){palette();
   const root=document.documentElement,tokens=MacContract.typography||{};
   for(const [key,value]of Object.entries(tokens))root.style.setProperty('--type-'+key,value+'px');
   const workspace=document.querySelector('#workspace');
@@ -30,6 +39,6 @@ const DesktopVisual=(()=>{
   document.addEventListener('keydown',event=>{const el=event.target.closest('[data-pref]');if(!el||!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const all=[...el.parentElement.querySelectorAll('[data-pref]')],i=all.indexOf(el),next=all[(i+(event.key==='ArrowRight'?1:all.length-1))%all.length];choose(next)});
   requestAnimationFrame(apply);
  }
- return {column,apply,observe};
+ return {column,palette,apply,observe};
 })();
 if(typeof module!=='undefined')module.exports=DesktopVisual;

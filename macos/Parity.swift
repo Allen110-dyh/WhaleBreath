@@ -204,6 +204,17 @@ import ImageIO
     "agentTools":AgentTools.functions+[AgentTools.preferences],"agentInstructions":LifePlanAgent.contract,
     "modelProtocols":ModelWire.allCases.map{["id":$0.rawValue,"title":$0.title]},
     "typography":AppTypography.exported,
+    "palettes":WhaleTheme.allCases.map{theme -> [String:Any] in
+      func colors(_ scheme:ColorScheme)->[String:String] {
+       let p=theme.colors(scheme)
+       func hex(_ color:Color)->String {
+        let c=NSColor(color).usingColorSpace(.sRGB)!
+        return String(format:"#%02X%02X%02X",Int((c.redComponent*255).rounded()),Int((c.greenComponent*255).rounded()),Int((c.blueComponent*255).rounded()))
+       }
+       return ["accent":hex(p.accent),"button":hex(p.button),"sky":hex(p.sky),"horizon":hex(p.horizon)]
+      }
+      return ["id":theme.rawValue,"light":colors(.light),"dark":colors(.dark)]
+    },
     "layout":["sidebar":170,"drawer":344,"dockedWidth":1040,"maxContent":1100,"margin":24,"gap":16,"inset":18,"radius":16],
     "radar":records,"toolCases":toolTests,"briefCases":briefCases,"speechCases":speechCases,"goalCases":goalCases,"axisCases":axisCases,"weekCases":weekCases,"learningCases":learningCases,"flowCases":flowCases]
   try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)

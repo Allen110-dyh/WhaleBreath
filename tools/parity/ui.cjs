@@ -20,12 +20,15 @@ async function typography(page){
    sidebarRow:box('.nav').height,pageTitle:parseFloat(style('#top h1').fontSize),cardTitle:parseFloat(style('.card h2').fontSize),
    width:column.width,leading:column.x-workspace.x,available:workspace.width,
    faces:[...document.fonts].map(f=>({family:f.family,status:f.status})),
+   palette:{brand:getComputedStyle(document.body).getPropertyValue('--brand').trim(),sky:getComputedStyle(document.body).getPropertyValue('--sky').trim(),horizon:getComputedStyle(document.body).getPropertyValue('--horizon').trim()},theme:p().theme,dark:document.body.classList.contains('dark'),
    overflow:document.querySelector('#view').scrollWidth>document.querySelector('#view').clientWidth};
  });
  for(const key of ['body','bodyLine','control','sidebar','sidebarRow','pageTitle','cardTitle'])assert.equal(proof[key],contract.typography[key],'Mac typography '+key);
  assert.equal(proof.width,2*Math.floor(Math.min(contract.layout.maxContent,Math.max(0,proof.available-2*contract.layout.margin))/2));
  assert.equal(proof.leading,Math.floor((proof.available-proof.width)/2));
  assert.equal(proof.overflow,false);
+ const palette=contract.palettes[proof.theme][proof.dark?'dark':'light'];
+ assert.equal(proof.palette.brand,palette.accent);assert.equal(proof.palette.sky,palette.sky);assert.equal(proof.palette.horizon,palette.horizon);
  for(const name of ['Whale Inter','Whale Noto'])assert.ok(proof.faces.some(f=>f.family===name&&f.status==='loaded'),'Offline font loaded: '+name);
 }
 const mock=({demo,contract})=>{
@@ -79,7 +82,7 @@ const mock=({demo,contract})=>{
   await page.locator('[data-a="theme:'+i+'"]').last().click();
   await typography(page);
   const sizes=await page.locator('.theme-option').evaluateAll(es=>es.map(x=>Math.round(x.getBoundingClientRect().height)));
-  assert.equal(new Set(sizes).size,1);
+  assert.equal(new Set(sizes).size,1);assert.ok(sizes[0]<=103,'Mac theme preview height');
  }
  await page.evaluate(()=>{settings=4;go(4)});await page.getByRole('button',{name:'记一条',exact:true}).click();
  await page.locator('[name=content]').fill('上午 10 点前不安排科研');await page.locator('[name=pinned]').check();await page.locator('#form button[type=submit]').click();

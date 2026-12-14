@@ -46,7 +46,7 @@ function settingChoices(key,title,values){
 const settingNumber=(key,title,lo,hi,step=1)=>row(title,input('p.'+key,p()[key],'','number',`min="${lo}" max="${hi}" step="${step}"`));
 function themePicker(){
  const scheme=document.body.classList.contains('dark')?'Dark':'Light';
- return '<div class=themegrid>'+cats.map((name,i)=>`<button data-a="theme:${i}" class="theme-option ${p().theme===i?'selected':''}" aria-label="${name} · ${themes[i]}" aria-pressed="${p().theme===i}"><span class=theme-scene><img alt="" src="${NativeArt['theme'+scheme+i]}"></span><span>${AppI18n.translate(name,p().language)} · ${AppI18n.translate(themes[i],p().language)}</span>${p().theme===i?'<i class=selected-mark>✓</i>':''}</button>`).join('')+'</div>';
+ return '<div class=themegrid>'+cats.map((name,i)=>`<button data-a="theme:${i}" style="--option-rgb:var(--theme-${i})" class="theme-option ${p().theme===i?'selected':''}" aria-label="${name} · ${themes[i]}" aria-pressed="${p().theme===i}"><span class=theme-scene><img alt="" src="${NativeArt['theme'+scheme+i]}"></span><span>${AppI18n.translate(name,p().language)} · ${AppI18n.translate(themes[i],p().language)}</span>${p().theme===i?'<i class=selected-mark>✓</i>':''}</button>`).join('')+'</div>';
 }
 options=function(){
  const h=seg('set',settingsPages,settings);
