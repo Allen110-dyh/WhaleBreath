@@ -269,9 +269,14 @@ func sizeNotification(height float64) {
 			gdi.NewProc("DeleteObject").Call(region)
 		}
 	}
-	noticeView.Resize()
 	if !visible {
 		call("ShowWindow", popup, 4)
+	}
+	noticeView.Show()
+	noticeView.Resize()
+	noticeView.NotifyParentWindowPositionChanged()
+	if testMode {
+		fmt.Printf("NOTICE host visible %d at %d,%d size %d,%d\n", call("IsWindowVisible", popup), x, y, width, h)
 	}
 }
 func heightValid(h float64) bool { return !math.IsNaN(h) && !math.IsInf(h, 0) && h >= 65 && h <= 360 }
