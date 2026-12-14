@@ -75,6 +75,7 @@ macos/Sources/BriefDayReview.swift
 macos/Sources/BriefPersonal.swift
 macos/Sources/BriefingEngine.swift
 macos/Sources/ButlerControls.swift
+macos/Sources/ButlerDay.swift
 macos/Sources/ButlerLanguage.swift
 macos/Sources/CalendarFold.swift
 macos/Sources/CalendarFoldUI.swift
@@ -191,6 +192,7 @@ macos/check.sh
 macos/安装小鲸.command
 tools/files.txt
 tools/package.py
+tools/parity/butler.cjs
 tools/parity/cancel.cjs
 tools/parity/check.cjs
 tools/parity/details.cjs
@@ -300,6 +302,7 @@ windows/desktop/art/白噪音.wav
 windows/desktop/assistant.js
 windows/desktop/automation.js
 windows/desktop/brief.js
+windows/desktop/butler-day.js
 windows/desktop/contract.js
 windows/desktop/core.js
 windows/desktop/design.css

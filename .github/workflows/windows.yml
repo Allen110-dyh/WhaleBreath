@@ -35,6 +35,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node ../tools/parity/details.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node ../tools/parity/butler.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Test the embedded interface and interaction flows
         run: |
           npm ci --prefix ../tools/parity --ignore-scripts --no-audit --no-fund

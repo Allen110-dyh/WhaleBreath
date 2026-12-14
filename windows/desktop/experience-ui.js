@@ -173,6 +173,11 @@ drawChat=function(){
  originalDrawChat();
  if(!chatOpen)return;
  const t=threadObject();
+ if(!t.messages.length){
+  const labels=p().language==='en'?['Review today','Review tomorrow']:['今天管家简报','明天管家简报'];
+  $('#messages').insertAdjacentHTML('beforeend','<div class="row wrap">'+
+   btn('butlerReview:today',labels[0])+btn('butlerReview:tomorrow',labels[1])+'</div>');
+ }
  if(working&&t.processing)$('#messages').insertAdjacentHTML('beforeend','<p class=processing role=status>'+esc(t.processing)+'</p>');
  if(t.toolCalls?.length)$('#messages').insertAdjacentHTML('beforeend','<details class=tools-used><summary>本次处理了 '+t.toolCalls.length+' 步</summary>'+t.toolCalls.map(x=>'<p>'+esc(MacContract.agentTools.find(a=>a.name===x.name)?.description.slice(0,25)||x.name)+' · '+esc(x.result)+'</p>').join('')+'</details>');
  if(!atBottom&&old)$('#messages').scrollTop=scroll;else $('#messages').scrollTop=$('#messages').scrollHeight;

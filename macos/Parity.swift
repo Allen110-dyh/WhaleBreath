@@ -302,7 +302,7 @@ import ImageIO
       return ["id":theme.rawValue,"light":colors(.light),"dark":colors(.dark)]
     },
     "layout":["sidebar":170,"drawer":344,"dockedWidth":1040,"maxContent":1100,"margin":24,"gap":16,"inset":18,"radius":16],
-    "assistantCases":assistantCases,"agentToolVersion":2,"cancellationCases":cancellationCases,"radar":records,"toolCases":toolTests,"briefCases":briefCases,"speechCases":speechCases,"goalCases":goalCases,"axisCases":axisCases,"weekCases":weekCases,"learningCases":learningCases,"flowCases":flowCases]
+    "assistantCases":assistantCases,"agentToolVersion":3,"cancellationCases":cancellationCases,"radar":records,"toolCases":toolTests,"briefCases":briefCases,"speechCases":speechCases,"goalCases":goalCases,"axisCases":axisCases,"weekCases":weekCases,"learningCases":learningCases,"flowCases":flowCases]
   try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)
   let bytes=try JSONSerialization.data(withJSONObject:contract,options:[.prettyPrinted,.sortedKeys])
   try bytes.write(to:out.appendingPathComponent("mac-contract.json"),options:.atomic)

@@ -6,6 +6,11 @@ enum WorkspaceIntents {
         return input.range(of:#"(?:不想|不要|不用|无需|先别|别|暂时不|不需要|不必)\s*(?:帮我|替我|自动|实际|真的)?(?:保存|收藏|新建|创建|添加|加入|安排|排期|修改|删除|写入|标为|记录)"#,options:.regularExpression) != nil
     }
     static func evaluate(_ text:String,state:PlanState,context:PlannerContext,history:[DeskMessage],now:Date,calendar:Calendar)throws ->AgentOutcome? {
+        if let offset=ButlerDay.reviewOffset(text),let day=calendar.date(byAdding:.day,value:offset,to:now) {
+            let review=ButlerDay(on:day,state:state,context:context,now:now,calendar:calendar)
+            return AgentOutcome(state:state,text:review.reviewText(),cards:review.priorities,
+                                calendarWindow:review.window)
+        }
         if let outcome=try ProjectGoalFlow.evaluate(text,state:state,history:history,now:now,calendar:calendar) {return outcome}
         if let result=try ProjectIntents.handle(text,state:state,history:history){return result}
         if let answer=AttentionHint.answer(text,snapshot:context.attention) {
@@ -93,7 +98,7 @@ enum WorkspaceIntents {
             return AgentOutcome(state:state,text:lines.joined(separator:"\n"),cards:rows.filter{seen.insert($0.id).inserted})
         }
         if text.range(of:#"^(?:请|帮我|看看|查一下|找一段|找个|找|我|有|今|明).*(?:空档|可用时间|空闲时段|空余时间)"#,options:.regularExpression) != nil,
-           !["下周","本周","周一","周二","周三","周四","周五","周六","周日","后天","月底","安排","排入","添加","创建","点后","点前","点到","下个月"].contains(where:text.contains),
+           !["下周","本周","周一","周二","周三","周四","周五","周六","周日","后天","月底","安排","排入","排进","排到","添加","创建","点后","点前","点到","下个月"].contains(where:text.contains),
            text.range(of:#"\d{1,2}[:：时点月日号]"#,options:.regularExpression)==nil {
             let value=text.range(of:#"\d{1,3}(?=\s*分钟)"#,options:.regularExpression).flatMap{Int(text[$0])}
             let minutes=value ?? (text.contains("一小时") || text.contains("1小时") ? 60:30)

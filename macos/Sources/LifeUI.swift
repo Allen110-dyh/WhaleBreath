@@ -476,8 +476,8 @@ struct ConversationDrawer: View {
     }
     private var suggestions:[String] {
         switch host.section {
-        case .today:return ["今天先做什么","看看待办","找今天30分钟空档","规划明天","小鲸能帮我改哪些设置"]
-        case .plan:return ["找今天30分钟空档","打开周视图","查看当前设置","规划明天"]
+        case .today:return ["今天管家简报","看看待办","找今天30分钟空档","规划明天","小鲸能帮我改哪些设置"]
+        case .plan:return ["明天管家简报","找今天30分钟空档","打开周视图","规划明天"]
         case .brief:return ["查看早报","查看晚报","打开订阅设置","查看当前设置"]
         case .health:return ["本周复盘","我现在专注吗","今天专注了多久","今天切换了多少次窗口","今天休息了几次"]
         case .settings:return ["查看当前设置","选择模型","打开语音设置","打开订阅设置"]
@@ -509,7 +509,7 @@ struct ConversationDrawer: View {
                     ForEach(suggestions,id:\.self){ suggestion in
                         Button {host.submit(suggestion)} label: {
                             HStack {
-                                Text(suggestion)
+                                Text(L(suggestion))
                                 Spacer()
                                 Image(systemName:"arrow.up.right").font(.caption)
                             }.frame(minHeight:23)

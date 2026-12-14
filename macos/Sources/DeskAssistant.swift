@@ -249,8 +249,10 @@ struct DeskMessage: Codable, Equatable, Identifiable {
                         try Task.checkCancellation()
                         var detailed=workspace
                         detailed.calendarItems=rows;detailed.calendarRange=range
-                        let query=AgendaDialogue(state:before,context:detailed,history:history,now:stamp,calendar:calendar)
-                        result=try await Task.detached(priority:.userInitiated){try query.evaluate(text)}.value ?? local
+                        let loaded=detailed
+                        result=try await Task.detached(priority:.userInitiated){
+                            try WorkspaceIntents.evaluate(text,state:before,context:loaded,history:history,now:stamp,calendar:calendar)
+                        }.value ?? local
                     } else if local.state==before,local.unresolvedSubject==nil,local.agendaTicket?.slot == .choose,
                               (!AgendaSpeech(text).readOnly || PlanCancellation.instruction(text) != nil),
                               engine.p.cloudEnabled,let online=try? await self.access(allowInteraction:false) {

@@ -266,6 +266,33 @@ const mock=({demo,contract})=>{
  await page.evaluate(()=>window.agentReplies.push({calls:[{id:'no-write',name:'update_tasks',arguments:{changes:[{id:'cancel-a',notes:'不该写入'}]}}]},{reply:'已经更新。'}));
  await page.evaluate(()=>ask('只给建议，先别改任何东西'));
  assert.equal(await page.evaluate(()=>JSON.stringify(db.tasks)),unchanged);
+ const nativeCalls=await page.evaluate(()=>window.rpc.filter(x=>x.Op==='agent').length);
+ await page.evaluate(()=>ask('明天管家简报'));
+ assert.equal(await page.evaluate(()=>window.rpc.filter(x=>x.Op==='agent').length),nativeCalls);
+ assert.match(await page.evaluate(()=>threadObject().messages.at(-1).text),/最长连续空档/);
+ await page.evaluate(()=>{
+  const day=Whale.shift(today(),2);
+  db.tasks.push({...makeTask({title:'预约回归',minutes:30}),id:'butler-fixture'});
+  window.agentReplies.push(
+   {calls:[{id:'preview-fit',name:'fit_tasks_into_day',arguments:{day,ids:['butler-fixture'],commit:false}}]},
+   {reply:'已写入日程。'}
+  );
+ });
+ await page.evaluate(()=>ask('预览能不能把预约回归安排进后天'));
+ assert.match(await page.evaluate(()=>threadObject().messages.at(-1).text),/空档预览，尚未安排/);
+ assert.ok(!(await page.evaluate(()=>db.tasks.find(x=>x.id==='butler-fixture').date)));
+ await page.evaluate(()=>{
+  const day=Whale.shift(today(),2);
+  window.agentReplies.push(
+   {calls:[{id:'book-fit',name:'fit_tasks_into_day',arguments:{day,ids:['butler-fixture'],commit:true}}]},
+   {reply:'可以自己去添加。'}
+  );
+ });
+ await page.evaluate(()=>ask('帮我把预约回归安排进后天'));
+ assert.equal(await page.evaluate(()=>db.tasks.find(x=>x.id==='butler-fixture').date),await page.evaluate(()=>Whale.shift(today(),2)));
+ assert.match(await page.evaluate(()=>threadObject().messages.at(-1).text),/已安排[：:]?\n预约回归/);
+ await page.evaluate(()=>roll(stack,redo));
+ assert.ok(!(await page.evaluate(()=>db.tasks.find(x=>x.id==='butler-fixture').date)));
  assert.deepEqual(errors,[]);
  console.log('PASS Mac typography contract and offline fonts in 6 themes and 2 languages; UI theme alignment, 6 settings pages, context, linked task cards, atomic changes, failed writes, older undo, recording closure, audio controls and 3 widths');
  await browser.close();server.close();

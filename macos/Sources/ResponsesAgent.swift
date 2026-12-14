@@ -211,6 +211,15 @@ enum AgentTools {
             "include_completed":value("boolean","默认为 false；只有用户明确要求删除已完成记录才用 true。")
         ]),
         function("get_schedule_and_conflicts","读取日期范围、未排期任务及冲突。",["from":date,"through":date]),
+        function("review_workday","从本机核对一天的优先事项、逾期、日程冲突和最长连续空档。只查询，不改变任何记录。",[
+            "day":value("string","当地日期 YYYY-MM-DD。")
+        ]),
+        function("fit_tasks_into_day","将指定的未排期待办放进某天可用时段，考虑作息、休息缓冲、前置任务和截止时间。先查询任务编号。询问能否排下时 commit 为 false，用户明确委托安排时才用 true。整批可撤销；除非用户明确只安排能排下的部分，否则有任何无法安排的事项都不写入。",[
+            "day":value("string","当地日期 YYYY-MM-DD。"),
+            "ids":list(id),"buffer_minutes":value("integer","事项前后留空分钟数，0–30。默认 10。",optional:true),
+            "commit":value("boolean","明确委托才写入。"),
+            "allow_partial":value("boolean","只有用户要求排得下多少就排多少时才为 true。",optional:true)
+        ]),
         function("find_available_time","在指定本地日期查找真正连续的空档。遵守作息和科研边界，传入需要的分钟数。",[
             "day":string,"minutes":value("integer","需要的时长，5–480 分钟。"),"domain":domain,"after":date
         ]),
@@ -288,6 +297,10 @@ struct AgentToolRun {
     private(set) var cancellationTargets:[PlanCancellation.Target]=[]
     var cancellationAllowed:Bool?
     private(set) var taskSearchCandidates:[PlannedItem]=[]
+    private(set) var bookingReceipt: String?
+    private(set) var bookingPreview: String?
+    private(set) var dayReviewCards: [PlannedItem] = []
+    var readsOnly = false
 
     init(state: PlanState, now: Date, calendar: Calendar,context:PlannerContext=PlannerContext(),references:[AgentReference]=[]) {
         self.state = state; self.now = now; self.calendar = calendar
@@ -576,6 +589,61 @@ struct AgentToolRun {
             let (updated,affected)=try PlanCancellation.apply(targets,includeCompleted:completed,to:state,now:now,calendar:calendar)
             state=updated;cards+=affected;cancelled+=affected;cancellationTargets+=targets;replan=true
             return ["removed":affected.map(itemObject),"scope":targets.map(\.scope),"committed":false]
+        case "review_workday":
+            guard let day=ButlerDay.date(try text("day"),calendar:calendar) else {throw DeskError("请给出有效日期。")}
+            let review=ButlerDay(on:day,state:state,context:context,now:now,calendar:calendar)
+            func safeTitle(_ item: AgendaEntry) -> String {
+                guard item.task != nil,!AssistantPrivacy.containsSecret(item.title) else{return "已占用"}
+                return item.title
+            }
+            func summary(_ task: PlannedItem) -> [String:Any] {
+                ["id":task.id.uuidString,"title":task.title,"priority":task.priority,
+                 "deadline":task.scheduling?.deadline.map{PlanClock.stamp($0,calendar:calendar)} as Any? ?? NSNull(),
+                 "start_at":task.startAt.map{PlanClock.stamp($0,calendar:calendar)} as Any? ?? NSNull()]
+            }
+            dayReviewCards=review.priorities.filter{!AssistantPrivacy.containsSecret($0.title)}
+            return ["day":LocalClock.day(day,calendar),"longest_free_minutes":review.longestFreeMinutes,
+                    "priorities":dayReviewCards.map(summary),
+                    "overdue_count":review.overdue.count,
+                    "overdue":review.overdue.filter{!AssistantPrivacy.containsSecret($0.title)}.prefix(8).map(summary),
+                    "conflicts":review.clashes.map{["first":safeTitle($0.0),"second":safeTitle($0.1),
+                                                   "start_at":PlanClock.stamp(max($0.0.start,$0.1.start),calendar:calendar)]},
+                    "system_calendar_covers_day":context.calendarRange.map{$0.start<=review.window.start && $0.end>=review.window.end} ?? false]
+        case "fit_tasks_into_day":
+            guard let day=ButlerDay.date(try text("day"),calendar:calendar),day>=calendar.startOfDay(for:now),
+                  let ids=args["ids"] as? [String],(1...8).contains(ids.count),Set(ids).count==ids.count,
+                  let commit=args["commit"] as? Bool else{throw DeskError("请选择今天或之后的日期，以及一至八项不同的未排期待办。")}
+            if commit && (readsOnly || !ButlerDay.permitsBooking(userRequest)) {throw DeskError("本轮只可预览空档，需要明确交代安排才会写入。")}
+            let buffer=args["buffer_minutes"] as? Int ?? 10
+            guard (0...30).contains(buffer) else {throw DeskError("休息缓冲应在 0 至 30 分钟之间。")}
+            let tasks=try ids.map{raw -> PlannedItem in
+                guard let id=UUID(uuidString:raw),let row=state.items.first(where:{$0.id==id}),
+                      row.startAt==nil,row.purpose==nil,row.calendarEventID==nil,row.repeatRule==nil,
+                      !row.isCompleted,row.scheduling?.locked != true else{throw DeskError("某项已排期、完成或固定。请重新读取最新待办。")}
+                return row
+            }
+            let review=ButlerDay(on:day,state:state,context:context,now:now,calendar:calendar)
+            let proposal=review.arrange(tasks,buffer:buffer)
+            let partial=args["allow_partial"] as? Bool==true &&
+                userRequest.agendaHas(#"能排多少|排得下的|排得下多少|有空的先排|能安排的先安排|fit what you can|as many as (?:fit|possible)"#)
+            let staged=commit && !proposal.placed.isEmpty && (proposal.remaining.isEmpty || partial)
+            if staged {
+                var updated: [PlannedItem]=[]
+                for placement in proposal.placed {
+                    guard let index=state.items.firstIndex(where:{$0.id==placement.task.id}) else{continue}
+                    let task=ReminderTiming.retimed(placement.task,to:placement.interval.start,end:placement.interval.end,calendar:calendar,punctual:false)
+                    state.items[index]=task
+                    updated.append(task)
+                }
+                cards+=updated;replan=true
+                bookingReceipt=review.bookingText(proposal,staged:true)
+            } else {bookingPreview=review.bookingText(proposal,staged:false)}
+            return ["staged":staged,"committed":false,
+                    "proposed":proposal.placed.map{["id":$0.task.id.uuidString,"title":$0.task.title,
+                                                  "start_at":PlanClock.stamp($0.interval.start,calendar:calendar),
+                                                  "end_at":PlanClock.stamp($0.interval.end,calendar:calendar)]},
+                    "unplaced":proposal.remaining.map{["id":$0.0.id.uuidString,"title":$0.0.title,"reason":$0.1]},
+                    "system_calendar_covers_day":context.calendarRange.map{$0.start<=review.window.start && $0.end>=review.window.end} ?? false]
         case "get_schedule_and_conflicts":
             let start = try checkedDate(args["from"]) ?? calendar.startOfDay(for: now)
             let through = try checkedDate(args["through"])
@@ -874,7 +942,7 @@ private struct UnfinishedTool:Error {let detail:String}
         let scoped=AgentRequestScope.hasScopedChange(text)
         let readOnly=((((language.asksForInformation(text) && !spoken.requested) || spoken.readOnly) && !cancellation && !directed && !goalUpdate && !controlsAllowed) ||
             WorkspaceIntents.forbidsWrites(text) || spoken.withdrawn || explanatory) && !scoped
-        let reads=Set(["get_schedule_and_conflicts","find_available_time","search_workspace","search_tasks","get_task_details","read_user_memory","get_app_status"])
+        let reads=Set(["get_schedule_and_conflicts","review_workday","fit_tasks_into_day","find_available_time","search_workspace","search_tasks","get_task_details","read_user_memory","get_app_status"])
         var tools=(access.endpoint.service == .openai ? AgentTools.specifications:AgentTools.functions).filter {
             let name=$0["name"] as? String ?? ""
             if readOnly {return $0["type"] as? String=="web_search" || reads.contains(name)}
@@ -890,7 +958,9 @@ private struct UnfinishedTool:Error {let detail:String}
             tools.append(AgentTools.preferences)
         }
         let allowed=Set(tools.compactMap{$0["name"] as? String})
+        work.readsOnly=readOnly
         work.cancellationAllowed=allowed.contains("cancel_tasks")
+        instructions+="\n问日程梳理、优先级、冲突或负荷时先用 review_workday。若需要排入指定待办的空档，先查询编号再用 fit_tasks_into_day，默认留十分钟缓冲。预览用 commit=false。明确委托才提交，排不下如实给出原因和可选下一步。不要为了填满日历安排所有待办。写入回执说明具体事项、时间和仍未安排的事项。"
         instructions+="\n应用能力目录是 supported_actions。本轮只开放读工具时，是为了尊重查询或讨论意图，不代表软件缺少写能力，不要让用户去开管理员或系统日历权限。改名称、备注、时长、提醒、子步骤用 get_task_details 核对原值后 update_tasks；没要求的字段用 null。明确每周、工作日等长期安排要设置 repeat_rule，自选星期用 repeat_weekdays，不能只建一周却声称长期重复。"
         var retriedCancellation=false
         for round in 0..<8 {
@@ -968,6 +1038,12 @@ private struct UnfinishedTool:Error {let detail:String}
                     }
                     return AgentOutcome(state:work.state,text:lines.joined(separator:"\n"),cards:edits,references:refs,replan:true)
                 }
+                if let booking=work.bookingReceipt,work.state != state {
+                    return AgentOutcome(state:work.state,text:booking,cards:work.cards,references:refs,replan:true)
+                }
+                if let preview=work.bookingPreview,work.state == state {
+                    return AgentOutcome(state:state,text:preview,cards:[])
+                }
                 if work.state.items==state.items,
                    reply.agendaHas(#"(?:已(?:经)?|刚刚|成功)(?:经|为你|帮你|给你|替你|为您|帮您|将.{0,50}|把.{0,50}){0,3}(?:安排|添加|改到|改为|删除|移除|取消|顺延|推迟|设好|设置了|记入|更新日程|标记为完成|调整到|移到)"#),
                    text.agendaHas(#"日程|任务|待办|提醒我|安排|改到|挪到|调到|删除|取消"#) {
@@ -987,7 +1063,8 @@ private struct UnfinishedTool:Error {let detail:String}
                 if work.state != state,let receipt=AgentTaskEdits.receipt(before:state,after:work.state,cards:work.cards,calendar:calendar,language:context.uiLanguage) {
                     return AgentOutcome(state:work.state,text:receipt,cards:work.cards,references:refs,replan:work.replan)
                 }
-                return AgentOutcome(state:work.state,text:reply.isEmpty ? "已处理。" : String(reply.prefix(3200)),cards:work.cards,
+                let displayed=work.state==state && work.cards.isEmpty ? work.dayReviewCards:work.cards
+                return AgentOutcome(state:work.state,text:reply.isEmpty ? "已处理。" : String(reply.prefix(3200)),cards:displayed,
                                     references:refs,replan:work.replan)
             }
             input += answer.outputs
@@ -1010,11 +1087,11 @@ private struct UnfinishedTool:Error {let detail:String}
                     if name=="upsert_project",let stable=(values["id"] as? String) ?? (values["title"] as? String),!stable.isEmpty {
                         failureKey=name+"|"+stable
                     }
-                    if let calendarRead,["find_available_time","get_schedule_and_conflicts"].contains(name) {
+                    if let calendarRead,["find_available_time","get_schedule_and_conflicts","review_workday","fit_tasks_into_day"].contains(name) {
                         let from=(values["day"] as? String ?? values["from"] as? String).flatMap{PlanClock.date($0,calendar:calendar)} ?? now
                         let first=calendar.startOfDay(for:from)
                         let upper=(values["through"] as? String).flatMap{PlanClock.date($0,calendar:calendar)} ??
-                            calendar.date(byAdding:.day,value:name=="find_available_time" ? 0:6,to:first) ?? first
+                            calendar.date(byAdding:.day,value:name=="get_schedule_and_conflicts" ? 6:0,to:first) ?? first
                         if let end=calendar.date(byAdding:.day,value:1,to:calendar.startOfDay(for:upper)),end>first,
                            end.timeIntervalSince(first)<=32*86400,
                            work.context.calendarRange.map({$0.start<=first && $0.end>=end}) != true {

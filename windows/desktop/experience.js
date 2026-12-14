@@ -32,6 +32,8 @@ function executionReceipt(run){
  const lines=[];
  const cancellations=run.changes.filter(x=>x.name==='cancel_tasks');
  lines.push(...cancellations.map(x=>x.title));
+ const bookings=run.changes.filter(x=>x.name==='fit_tasks_into_day');
+ lines.push(...bookings.map(x=>x.title));
  for(const c of run.changes.filter(x=>x.field)){
   const title=MacContract.butlerFields.find(x=>x.id===c.field)?.title||c.field;
   let value=c.value;if(c.field==='theme')value=cats[value]+' · '+themes[value];
@@ -40,7 +42,7 @@ function executionReceipt(run){
  }
  for(const id of run.db.tasks.filter(x=>!run.base.tasks.some(y=>x.id===y.id&&JSON.stringify(x)===JSON.stringify(y))).map(x=>x.id)){
   const t=run.db.tasks.find(x=>x.id===id)||run.cards.find(x=>x.id===id),old=run.base.tasks.find(x=>x.id===id);
-  if(!t)continue;
+  if(!t||bookings.length&&run.cards.some(row=>row.id===id)&&old&&!old.date&&t.date)continue;
   const verb=!old?'已添加':JSON.stringify(old.steps)!==JSON.stringify(t.steps)?'已更新步骤':JSON.stringify(old.done)!==JSON.stringify(t.done)?(t.done?.length?'已完成':'已恢复'):'已修改';
   lines.push('「'+t.title+'」'+verb+' '+(t.date||'未排期')+(t.time?' '+t.time+'–'+hh(minute(t.time)+t.minutes):''));
  }
@@ -76,6 +78,24 @@ async function commitAgent(run,target,reply){
  if(!receipt&&!reply)msg(run.cards.length?run.cards.map(x=>'已安排「'+x.title+'」 '+(x.date||'未排期')+' '+(x.time||'')).join('\n'):'已更新，可以撤销。',false,target);
 }
 ask=async function(raw){
+ const reviewOffset=ButlerDay.reviewOffset(raw);
+ if(reviewOffset!==null&&!working&&!secret(raw)){
+  openChat();
+  const target=threadObject();
+  draft='';pending=null;
+  const nowAt=now(),day=Whale.shift(Whale.day(nowAt),reviewOffset);
+  const review=new DesktopAgent.Run(db,nowAt).workday(day);
+  msg(raw.trim(),true,target);
+  msg(review.reviewText(),false,target);
+  const last=target.messages.at(-1);
+  last.cards=structuredClone(review.priorities);
+  last.contextSnapshot=structuredClone(review.priorities);
+  last.contextAt=Date.now();
+  save();
+  if(chatOpen)drawChat();
+  if(p().reply)readAloud(last.text);
+  return;
+ }
  if(!p().model||/^(撤销|撤回|停止播报|暂停播报|继续播报|取消录音|开始专注|现在休息)$/.test(raw.trim()))return legacyAsk(raw);
  if(!raw.trim()||working)return;
  if(secret(raw))return toast('请在模型设置中保存密钥');
@@ -94,7 +114,7 @@ ask=async function(raw){
  const historyLength=input.length;
  input.push({role:'user',content:request});
  target.toolCalls=[];
- let finalReply='',finished=false,failedCalls=new Map(),queryCards=[],queryProjects=[],retriedCancellation=false;
+ let finalReply='',finished=false,failedCalls=new Map(),queryCards=[],queryProjects=[],retriedCancellation=false,bookingPreview='';
  try{
   for(let step=0;step<8;step++){
    target.processing=step?'正在核对执行结果…':'正在理解你的安排…';if(chatOpen)drawChat();
@@ -128,10 +148,11 @@ ask=async function(raw){
       session.sources.push(...rows);result={results:rows};
      }else result=session.call(call.name,call.arguments||{},true);
      failedCalls.delete(failureKey);
-     if(!result.error&&['get_schedule_and_conflicts','search_workspace','search_tasks'].includes(call.name)){queryCards=(result.items||result.tasks||[]).map(x=>db.tasks.find(t=>t.id===x.id)).filter(Boolean).slice(0,7);queryProjects=(result.projects||[]).map(x=>x.id)}
+     if(call.name==='fit_tasks_into_day'&&!result.staged)bookingPreview=result.message;
+     if(!result.error&&['review_workday','get_schedule_and_conflicts','search_workspace','search_tasks'].includes(call.name)){queryCards=(result.priorities||result.items||result.tasks||[]).map(x=>db.tasks.find(t=>t.id===x.id)).filter(Boolean).slice(0,7);queryProjects=(result.projects||[]).map(x=>x.id)}
     }
     catch(e){result={error:e.message,applied:false};failedCalls.set(failureKey,e.message)}
-    target.toolCalls.push({name:call.name,result:result.error?'需要补充':['search_tasks','get_task_details','get_schedule_and_conflicts','find_available_time','search_workspace','get_app_status','read_user_memory','search_public_information','read_public_reference'].includes(call.name)?'已查询':'待保存'});
+    target.toolCalls.push({name:call.name,result:result.error?'需要补充':call.name==='fit_tasks_into_day'&&!result.staged?'仅预览':['review_workday','search_tasks','get_task_details','get_schedule_and_conflicts','find_available_time','search_workspace','get_app_status','read_user_memory','search_public_information','read_public_reference'].includes(call.name)?'已查询':'待保存'});
     input.push({type:'function_call_output',call_id:call.id||call.name,output:JSON.stringify(result)});
    }
   }
@@ -139,6 +160,7 @@ ask=async function(raw){
   if(agentConflict(session)&&session.changes.length)throw Error('处理期间计划或设置发生变化，请重试这条要求。');
   if(activeTurn!==turn)return;
   if(failedCalls.size)throw Error('这次未能完成整批操作，原计划已保留。'+[...new Set(failedCalls.values())].join('。'));
+  if(bookingPreview&&!session.changes.length)finalReply=bookingPreview;
   const cancelled=session.changes.filter(x=>x.name==='cancel_tasks');
   if(cancelled.length)finalReply=cancelled.map(x=>x.title).join('\n')+(session.changes.some(x=>x.name!=='cancel_tasks')?'\n其他要求也已处理。':'');
   target.agentTurns=[...(target.agentTurns||[]).slice(-5),input.slice(historyLength)];
@@ -159,6 +181,7 @@ ask=async function(raw){
 const baseRun=run;
 run=async function(name,el){
  const [action,id]=name.split(':');
+ if(action==='butlerReview')return ask(id==='tomorrow'?'明天管家简报':'今天管家简报');
  if(action==='apply'&&pending?.agent){
   const draft=pending;pending=null;
   if(agentConflict(draft.agent)){toast('安排已变化，请重新预览');return drawChat()}
