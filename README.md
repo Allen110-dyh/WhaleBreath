@@ -1,17 +1,18 @@
 <h1 align="center">鲸鲸有条 WhaleFlow</h1>
 
 <p align="center">
-  <strong>给懒惰的 J 人，也给想变得更强的你</strong><br>
-  爱做规划，懒得填日历？跟小鲸说。
+  <strong>开源桌面 AI 管家，帮你排好一天，也记得让你休息。</strong><br>
+  一句话记待办、改日程、找空档。从论文和课题到日常专注、久坐提醒和习惯追踪，都可以交给小鲸。
 </p>
 
 <p align="center">
   <a href="https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/WhaleBreath-macOS-arm64.zip"><strong>下载 Mac 版</strong></a>
   · <a href="https://github.com/Allen110-dyh/WhaleBreath/releases/latest/download/WhaleBreath-Setup-x64.exe"><strong>下载 Windows 版</strong></a>
+  · <a href="README.en.md"><strong>English</strong></a>
 </p>
 
 <p align="center">
-  <a href="#安装">安装</a> · <a href="#先试两分钟">上手</a> · <a href="#功能截图">截图</a> · <a href="#课题对话">课题</a> · <a href="#两端功能">对比</a> · <a href="#按需接入-ai">AI</a>
+  <a href="#你可以用它做什么">功能</a> · <a href="#安装">安装</a> · <a href="#先试两分钟">上手</a> · <a href="#功能截图">截图</a> · <a href="#按需接入-ai">AI 配置</a> · <a href="#支持与贡献">Star &amp; Fork</a>
 </p>
 
 <p align="center">
@@ -19,6 +20,17 @@
 </p>
 
 <p align="center"><sub>macOS 版界面 · 点击截图可查看大图<br>日程、课题、天气、资讯和健康记录均为虚构示例。</sub></p>
+
+## 你可以用它做什么
+
+**鲸鲸有条（WhaleFlow，GitHub 仓库名 WhaleBreath）** 是面向 macOS 和 Windows 的本地优先个人工作台。如果你常在项目、写作和零散待办之间切换，小鲸可以帮你把事情排清楚，再为专注和休息留出时间。
+
+- **日程规划与待办管理**。查看三日或周日历，管理重复任务与倒数日。在「随口说」里让小鲸找空档、改期或批量调整，做错了可以撤销。
+- **专注计时与久坐提醒**。按自己的工作和休息节奏设置提醒，支持定时静音。也可以选一只桌面猫，起身前看它追会儿毛线球。
+- **习惯追踪与复盘**。记录饮水、运动、拉伸和休息，设定每周目标，看看哪些习惯正在坚持。
+- **科研课题与早晚简报**。整理研究目标、阶段进度和导师反馈，将有来源的资料转成阅读待办。早报看今天做什么，晚报回顾完成情况并准备明天。
+
+基础计划、休息提醒和管家简报可离线使用，无需注册。连接模型后，可以通过文字或语音把更复杂的安排交给小鲸。
 
 ## 安装
 
@@ -39,9 +51,9 @@
 
 鲸鲸有条能帮你安排日程，也会在久坐时提醒你起身。基础功能可离线使用，无需注册。
 
-1. **记一件事。** Mac 在「计划」输入“明天下午两点整理读书卡片”。Windows 同样支持这句话，也可在「今日」输入没有时间的事项，按 Ctrl + 回车记入未排期。
-2. **加一个倒数日。** 试试“读书分享会”。Mac 在「今日 → 倒数日」点「添加」，Windows 在「今日 → 倒数日」点「添加」后输入日期，例如 `2030-05-01`。
-3. **设好休息间隔。** 打开应用后自动计时。Mac 在「设置 → 作息提醒」、Windows 在「设置 → 作息提醒」调整时长。提醒出现时，写下回来要做的第一步，再起身走走。
+1. **记一件事。** 在「计划」添加一个待办，或者连接模型后对小鲸说「明天下午两点整理读书卡片」。
+2. **看看今天先做什么。** 在「随口说」输入「今天管家简报」，查看冲突、逾期事项和最长连续空档。也可以在「今日 → 倒数日」加上交稿、答辩或出发的日期。
+3. **设好休息间隔。** 在「设置 → 作息提醒」调整工作与休息时长。提醒出现时，写下回来要做的第一步，再起身走走。
 
 **定时静音默认 00:00–09:00，可在「设置 → 声音与播报」调整或关闭。** 支持跨夜和全天静音，文字提醒保留。 关闭主窗口后仍会在后台提醒。要完全退出，请使用 Mac 菜单栏或 Windows 系统托盘。
 
@@ -165,6 +177,10 @@ Mac 可在「设置 → 声音与播报」换键。Windows 快捷键被占用时
 - **升级**　退出旧版，再下载同平台新版。Mac 只替换应用，Windows 重新运行安装程序。保留个人数据目录可沿用设置和计划。回退前请备份数据，旧版可能不兼容新版格式。
 - **反馈**　[提交问题或建议](https://github.com/Allen110-dyh/WhaleBreath/issues)。请提供系统版本、软件版本和能复现问题的虚构示例，先移除私人信息。
 
+## 支持与贡献
+
+如果小鲸帮你少填了几次日历，或者让你忙起来也记得休息，欢迎在仓库右上角 **点个 Star 收藏项目**。想动手改功能、翻译文档或做自己的版本，欢迎 [Fork 本仓库](https://github.com/Allen110-dyh/WhaleBreath/fork) 并提交 Pull Request。
+
 [隐私与数据](PRIVACY.md) · [构建与升级](BUILD.md) · [MIT 许可](LICENSE) · [第三方资源](macos/Resources/ThirdParty/NOTICE.md) · [猫咪音效](macos/Resources/CatSounds/SOURCE.txt)
 
-本轮检查范围见 [v2.26.0 验证记录](docs/验证记录-v2.26.0.md)。
+每版变更和对应的测试范围见 [GitHub Releases](https://github.com/Allen110-dyh/WhaleBreath/releases)。

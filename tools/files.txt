@@ -3,6 +3,7 @@
 BUILD.md
 LICENSE
 PRIVACY.md
+README.en.md
 README.md
 docs/screenshots/assistant.jpeg
 docs/screenshots/cat-break.jpeg
