@@ -58,6 +58,7 @@ struct DeskMessage: Codable, Equatable, Identifiable {
     var onChange: (() -> Void)?
     @Published private(set) var messages: [DeskMessage] = []
     @Published private(set) var busy = false
+    @Published private(set) var processing = ""
     @Published private(set) var aw: WatchSummary?
     @Published private(set) var awStatus = "可连接 ActivityWatch 读取本机活跃时长。"
     @Published private(set) var connectionMessage = ""
@@ -227,7 +228,7 @@ struct DeskMessage: Codable, Equatable, Identifiable {
         let history=messages, workspace=context()
         let token=UUID(),revision=store.revision,before=store.state,stamp=Date(timeIntervalSince1970:now()),calendar=engine.cal
         append(DeskMessage(role:"user",source:"",text:text,sentAt:stamp))
-        generation=token;busy=true;notify()
+        generation=token;busy=true;processing="正在理解你的安排…";notify()
         task=Task { [weak self] in
             guard let self else{return}
             do {
@@ -250,11 +251,16 @@ struct DeskMessage: Codable, Equatable, Identifiable {
                         detailed.calendarItems=rows;detailed.calendarRange=range
                         let query=AgendaDialogue(state:before,context:detailed,history:history,now:stamp,calendar:calendar)
                         result=try await Task.detached(priority:.userInitiated){try query.evaluate(text)}.value ?? local
+                    } else if local.state==before,local.unresolvedSubject==nil,local.agendaTicket?.slot == .choose,
+                              (!AgendaSpeech(text).readOnly || PlanCancellation.instruction(text) != nil),
+                              engine.p.cloudEnabled,let online=try? await self.access(allowInteraction:false) {
+                        result=try await agent.respond(text,state:before,now:stamp,calendar:calendar,access:online,history:history,context:workspace,calendarRead:calendarRead,progress:{[weak self] status in if let self,self.generation==token,!Task.isCancelled {self.processing=status}})
                     } else if let subject=local.unresolvedSubject,let ticket=local.agendaTicket {
                         result=await self.resolveSubject(subject,ticket:ticket,state:before,at:stamp,calendar:calendar)
                     } else {result=local}
                 }
                 else if let request=ResearchRequest(text) {
+                    processing="正在检索资料…"
                     let answer:ResearchAnswer
                     if let research {answer=try await research(request.query,workspace,before)}
                     else {
@@ -274,7 +280,7 @@ struct DeskMessage: Codable, Equatable, Identifiable {
                         result=AgentOutcome(state:plan.state,text:plan.text,cards:plan.items,replan:plan.replan)
                     } else {
                         try Task.checkCancellation()
-                        result=try await agent.respond(text,state:before,now:stamp,calendar:calendar,access:access,history:history,context:workspace,calendarRead:calendarRead)
+                        result=try await agent.respond(text,state:before,now:stamp,calendar:calendar,access:access,history:history,context:workspace,calendarRead:calendarRead,progress:{[weak self] status in if let self,self.generation==token,!Task.isCancelled {self.processing=status}})
                     }
                 }
                 guard token==generation,!Task.isCancelled else{return}
@@ -296,6 +302,7 @@ struct DeskMessage: Codable, Equatable, Identifiable {
                         let preview=result.preferencePatch?.summary ?? result.matches.filter{$0.kind == .project}.map(\.detail).joined(separator:"\n")
                         reply("这是拟调整的计划。确认后会一起写入。"+(preview.isEmpty ? "":"\n"+preview),cards:result.cards,references:result.references,proposed:change.id)
                     default:
+                        processing="正在保存修改…"
                         let undo=try await commit(result,revision:revision,token:token,caption:"对话安排")
                         for event in result.state.wellbeing.suffix(8) where !before.wellbeing.contains(where:{$0.id==event.id}) {
                             if let key=event.habitKey {_=engine.quickHabit(key,at:event.at.timeIntervalSince1970)}
@@ -321,7 +328,7 @@ struct DeskMessage: Codable, Equatable, Identifiable {
             } catch {
                 if token==generation && !Task.isCancelled {reply((error as? DeskError)?.message ?? (error as? ModelAPIError)?.localizedDescription ?? "服务暂未完成请求，请稍后再试。")}
             }
-            if token==generation {busy=false;task=nil;notify()}
+            if token==generation {busy=false;processing="";task=nil;notify()}
         }
     }
     /// Only an explicit user click may prompt the keychain. A retry is allowed
@@ -391,14 +398,15 @@ struct DeskMessage: Codable, Equatable, Identifiable {
     }
 
     private func handleButler(_ text:String,profile:ButlerProfile,state:PlanState,workspace:PlannerContext,history:[DeskMessage],now:Date) async throws ->AgentOutcome {
-        if ButlerLanguage.denied(text),text.agendaHas("不要|先别|不改|不执行|不操作|不想换|别动|别改|算了|别调") {
+        let token=generation
+        if ButlerLanguage.denied(text),!AgentRequestScope.hasScopedChange(text),text.agendaHas("不要|先别|不改|不执行|不操作|不想换|别动|别改|算了|别调") {
             return AgentOutcome(state:state,text:"保留现有设置和日程。",cards:[],localOnly:true)
         }
         do {
             if let access=try await access(allowInteraction:false) {
                 try Task.checkCancellation()
                 return try await agent.respond(text,state:state,now:now,calendar:engine.cal,access:access,history:history,
-                                               context:workspace,calendarRead:calendarRead)
+                                               context:workspace,calendarRead:calendarRead,progress:{[weak self] status in if let self,self.generation==token,!Task.isCancelled {self.processing=status}})
             }
         } catch is CancellationError {throw CancellationError()}
         catch let e as LockedProvider {throw e}
@@ -477,7 +485,7 @@ struct DeskMessage: Codable, Equatable, Identifiable {
     }
     func cancel() {
         generation=UUID();task?.cancel();task=nil
-        if busy {busy=false;notify()}
+        if busy {busy=false;processing="";notify()}
     }
     func saveConfiguration(_ endpoint:ModelEndpoint, model:CatalogModel, entered:String) async throws {
         guard ModelCatalog.validID(model.id) else {throw DeskError("请选一个列表中的模型。")}

@@ -845,7 +845,7 @@ private struct VoiceTurnControls: View {
         } else if assistant.busy || player.isVoiceReply {
             HStack(spacing:8) {
                 if assistant.busy || player.loading {ProgressView().controlSize(.small)}
-                Text(L(assistant.busy ? "正在处理…" : player.loading ? "正在合成语音…" : player.playing ? "正在回答" : "已暂停"))
+                Text(L(assistant.busy ? (assistant.processing.isEmpty ? "正在处理…":assistant.processing) : player.loading ? "正在合成语音…" : player.playing ? "正在回答" : "已暂停"))
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button(L("停止")){host.cancelTurn()}

@@ -87,6 +87,27 @@ enum AgentPlanning {
         var result: [PlannedItem] = []
         let separate = request.range(of: #"另(?:一|外|建|加)|再加|再建|再来|新的一条|再提醒一次"#, options: .regularExpression) != nil
         for row in rows {
+            if !separate,let rule=row.repeatRule,let start=row.startAt {
+                let matches=state.items.indices.filter{i in
+                    let old=state.items[i]
+                    return old.purpose==nil && !old.isCompleted && old.calendarEventID==nil && old.scheduling?.locked != true &&
+                        ReminderTiming.key(old.title)==ReminderTiming.key(row.title) &&
+                        (old.startAt==nil || old.startAt==start) && (old.repeatRule==nil || old.repeatRule==rule) &&
+                        (row.projectID==nil || old.projectID==row.projectID)
+                }
+                guard matches.count<=1 else{throw DeskError("存在多条同名安排，请先查询具体编号。")}
+                if let index=matches.first {
+                    var old=state.items[index]
+                    if old.startAt==nil {
+                        old=ReminderTiming.retimed(old,to:start,end:row.endAt,calendar:calendar,punctual:false)
+                        if old.notes.isEmpty {old.notes=row.notes}
+                        if old.subtasks.isEmpty {old.subtasks=row.subtasks}
+                        if old.projectID==nil {old.projectID=row.projectID}
+                    }
+                    old.repeatRule=rule;state.items[index]=old;result.append(old)
+                }else{state.items.append(row);result.append(row)}
+                continue
+            }
             guard !separate, let start = row.startAt, ReminderTiming.isEditable(row), !row.isAllDay else {
                 state.items.append(row)
                 result.append(row)

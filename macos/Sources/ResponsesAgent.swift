@@ -183,7 +183,9 @@ enum AgentTools {
         "end_warning_minutes":value("integer","娱乐默认结束前五分钟。",optional:true),
         "chime_style":value("string","使用 gentle_chime 或 none。",optional:true),
         "voice_enabled":value("boolean","有开始时间默认启用语音。",optional:true),
-        "popup_level":value("integer","1 为轻提醒，2 为节奏卡。",optional:true)
+        "popup_level":value("integer","1 为轻提醒，2 为节奏卡。",optional:true),
+        "repeat_rule":value("string","仅用户明确长期重复时设置，单次 null。",optional:true,choices:["daily","weekdays","weekly","monthly","custom"]),
+        "repeat_weekdays":["type":["array","null"],"items":value("integer","custom 时 1 周日、2 周一，依次至 7 周六；其余 null。")]
     ])
     static let functions: [[String: any Sendable]] = [
         function("search_public_information","检索公开资讯或论文，返回带来源的结果。搜索词只放可公开内容。",[
@@ -198,7 +200,9 @@ enum AgentTools {
         ]),
         function("schedule_time_blocks","一个请求中所有连续安排必须一次拆成独立块一起提交。相邻块 A、B 若 B 开始早于 A 的默认结束，A 截至 B。科研 90–120、会议 60、运动 60、娱乐 60–90、自护 15–30、视野 30 分钟。",["blocks":list(block)]),
         function("reschedule_or_rebalance","用已有事项 UUID 重排，不生成重复事项。",[
-            "changes":list(object(["id":id,"start_at":date,"end_at":date]))
+            "changes":list(object(["id":id,"start_at":date,"end_at":date,
+                "scope":value("string","非重复 item；重复明确某次用 occurrence、整个系列 series。",optional:true,choices:["item","occurrence","series"]),
+                "occurrence_day":value("string","某次重复的原日期 YYYY-MM-DD，其余 null。",optional:true)]))
         ]),
         function("cancel_tasks","删除已查询到的具体事项，可一次提交多项。默认保留已完成记录；取消提醒不能用此工具。重复日程必须指定某天或明确整个系列。整批校验通过后一起生效，可撤销。",[
             "targets":list(object(["id":id,
@@ -212,6 +216,24 @@ enum AgentTools {
         ]),
         function("get_app_status","查询小鲸当前页面、语音、语速、静音、对话模型、日历折叠和新闻采集状态。仅查询。",[:]),
         function("search_workspace","按关键词检索已有事项、课题、收藏、资讯及允许共享的个人记录。",["query":string]),
+        function("get_task_details","读取具体事项的完整备注、课题、子步骤编号、重复和提醒设置，修改前先核对。",["ids":list(id)]),
+        function("update_tasks","按稳定编号批量修改已有事项。null 保留原值，空备注清除文字。仅修改明确要求的字段；单次、某次重复和整个系列分开。时间改期用 reschedule_or_rebalance。",[
+            "changes":list(object([
+                "id":id,"scope":value("string","非重复默认 item；重复指定某天用 occurrence，明确整个系列用 series。",optional:true,choices:["item","occurrence","series"]),
+                "occurrence_day":value("string","occurrence 填 YYYY-MM-DD，其余 null。",optional:true),
+                "title":value("string","新名称，null 不改。",optional:true),"notes":value("string","完整新备注；追加前先读原备注。",optional:true),
+                "priority":value("integer","1 高、2 普通、3 低。",optional:true),"minutes":value("integer","新的总时长 1–1440 分钟，不是增加量。",optional:true),
+                "project_id":optionalID,"detach_project":value("boolean","明确移除所属课题才为 true，其余 null 保留。",optional:true),
+                "starred":value("boolean","星标状态。",optional:true),"reminder_enabled":value("boolean","提醒开关，不删除日程。",optional:true),
+                "repeat_rule":value("string","明确更改重复方式才填写；none 关闭重复，null 不改。",optional:true,choices:["none","daily","weekdays","weekly","monthly","custom"]),
+                "repeat_weekdays":["type":["array","null"],"items":value("integer","自选星期：1 周日到 7 周六。")],
+                "voice_enabled":value("boolean","该事项是否语音提醒。",optional:true),"trigger_offset_minutes":value("integer","提前为负数，准点 0。",optional:true),
+                "end_warning_minutes":value("integer","结束预警 1–240 分钟，-1 关闭。",optional:true),
+                "chime_style":value("string","none 静音，gentle_chime 柔和提示。",optional:true,choices:["none","gentle_chime"]),
+                "popup_level":value("integer","1 轻提醒，2 节奏卡。",optional:true),"spoken_prompt":value("string","自然口语提醒；空字符串恢复自动生成。",optional:true),
+                "step_completion":["type":["array","null"],"items":object(["id":id,"completed":value("boolean","子步骤完成状态。")])]
+            ]))
+        ]),
         function("search_tasks","分页检索待办和日程，用于批量操作。queries 为从用户原话提炼的关键词，匹配标题、备注和子任务，多个词为或；空数组查全部。先查全范围再按 UUID 操作，不扩大到未提及的类别。",[
             "queries":list(string),"status":value("string","默认 pending 保留已完成记录。",choices:["pending","completed","all"]),
             "offset":value("integer","从零开始，按 next_offset 继续。"),"limit":value("integer","每页 1–100 项。")
@@ -273,6 +295,14 @@ struct AgentToolRun {
     }
 
     mutating func call(_ name: String, _ args: [String: Any]) throws -> [String: Any] {
+        let before=self
+        do{
+            let result=try invoke(name,args)
+            try AgentRequestScope.validate(userRequest,before:before.state,after:state)
+            return result
+        }catch{self=before;throw error}
+    }
+    private mutating func invoke(_ name: String, _ args: [String: Any]) throws -> [String: Any] {
         func text(_ key: String) throws -> String { try PlanClock.text(args[key] as? String ?? "", limit: 4000) }
         func date(_ key: String) throws -> Date {
             guard let value = PlanClock.date(try text(key), calendar: calendar) else { throw DeskError("请明确日期和时刻。") }
@@ -285,7 +315,7 @@ struct AgentToolRun {
         switch name {
         case "update_app_preferences":
             guard let profile=context.controls,let rows=args["changes"] as? [[String:Any]],
-                  (1...ButlerField.allCases.count).contains(rows.count),!ButlerLanguage.denied(userRequest) else{
+                  (1...ButlerField.allCases.count).contains(rows.count),(!ButlerLanguage.denied(userRequest) || AgentRequestScope.hasScopedChange(userRequest)) else{
                 throw DeskError("本次没有明确的设置委托，已保留原设置。")
             }
             var patch=preferencePatch ?? ButlerPatch(profile)
@@ -296,6 +326,7 @@ struct AgentToolRun {
                       userRequest.contains(evidence.agendaTrim) else {
                     throw DeskError("设置项或原话依据不匹配，请说明希望调整哪一项。")
                 }
+                guard !ButlerLanguage.denied(evidence) else{throw DeskError("这段原话要求保留该设置，整批未修改。")}
                 // New phrasings need not match a local dictionary to be understood.
                 // Require a preview if the intended control is not independently clear.
                 if !ButlerLanguage.permits(userRequest) || !ButlerLanguage.supports(field,quote:evidence,request:userRequest) {
@@ -306,7 +337,29 @@ struct AgentToolRun {
             preferencePatch=patch
             return ["staged":patch.summary,"committed":false]
         case "get_app_status":
-            return ["settings":context.appStatus]
+            return ["settings":context.appStatus,"supported_actions":(AgentTools.functions+[AgentTools.preferences]).compactMap{$0["name"] as? String},
+                    "scope_note":"只读查询不代表应用没有写能力。操作权限依据本轮用户请求和执行模式。"]
+        case "get_task_details":
+            guard let raw=args["ids"] as? [String],(1...20).contains(raw.count),Set(raw).count==raw.count else{throw DeskError("请选择 1 至 20 个不同事项。")}
+            let rows=try raw.map{key -> PlannedItem in
+                guard let id=UUID(uuidString:key),let row=state.items.first(where:{$0.id==id && $0.purpose==nil}) else{throw DeskError("事项已变化，请重新查询。")}
+                let content=([row.title,row.notes,row.reminder.spokenPrompt ?? ""]+row.subtasks.map(\.title)).joined(separator:" ")
+                guard !AssistantPrivacy.containsSecret(content) else{throw DeskError("这项含有敏感字段，未发送给模型，请在本机详情查看。")}
+                return row
+            }
+            return ["items":try rows.map{row -> [String:Any] in
+                var data=itemObject(row);data["notes"]=row.notes;data["priority"]=row.priority
+                data["project_id"]=row.projectID?.uuidString as Any? ?? NSNull();data["starred"]=row.starred
+                data["repeat_rule"]=row.repeatRule?.pattern.rawValue as Any? ?? NSNull()
+                data["repeat_weekdays"]=Array(row.repeatRule?.weekdays ?? []).sorted()
+                data["reminder"]=try JSONSerialization.jsonObject(with:JSONEncoder().encode(row.reminder))
+                return data
+            }]
+        case "update_tasks":
+            guard let changes=args["changes"] as? [[String:Any]] else{throw DeskError("请给出具体修改。")}
+            let (updated,rows)=try AgentTaskEdits.apply(changes,to:state,now:now,calendar:calendar)
+            state=updated;cards+=rows;replan = replan || !rows.isEmpty
+            return ["items":rows.map(itemObject),"changed":rows.count,"conflicts":conflictObjects()]
         case "search_workspace":
             let hits=WorkspaceLookup.search(try text("query"),state:state,context:context,includePrivate:false)
             for hit in hits {
@@ -324,7 +377,9 @@ struct AgentToolRun {
             let keys=try queries.map{try PlanClock.text($0,limit:160).folding(options:[.caseInsensitive,.diacriticInsensitive,.widthInsensitive],locale:nil)}
             let matches=state.items.filter{item in
                 guard item.purpose==nil,status=="all" || (status=="completed" ? item.isCompleted:!item.isCompleted) else{return false}
-                let body=([item.title,item.notes]+item.subtasks.map(\.title)+item.tags).joined(separator:" ").folding(options:[.caseInsensitive,.diacriticInsensitive,.widthInsensitive],locale:nil)
+                let raw=([item.title,item.notes]+item.subtasks.map(\.title)+item.tags).joined(separator:" ")
+                guard !AssistantPrivacy.containsSecret(raw) else{return false}
+                let body=raw.folding(options:[.caseInsensitive,.diacriticInsensitive,.widthInsensitive],locale:nil)
                 return keys.isEmpty || keys.contains(where:body.contains)
             }
             let page=Array(matches.dropFirst(offset).prefix(limit))
@@ -443,10 +498,17 @@ struct AgentToolRun {
                 }
                 let id = (row["project_id"] as? String).flatMap(UUID.init(uuidString:))
                 if let id, !state.projects.contains(where: { $0.id == id }) { throw DeskError("先选择已存在的课题。") }
+                var repeatRule:RepeatRule?
+                if let raw=row["repeat_rule"] as? String {
+                    guard start != nil,let pattern=RepeatRule.Pattern(rawValue:raw) else{throw DeskError("重复安排需要有效的开始日期和重复方式。")}
+                    let days=row["repeat_weekdays"] as? [Int] ?? []
+                    guard pattern != .custom || (!days.isEmpty && days.allSatisfy{(1...7).contains($0)}) else{throw DeskError("请选择有效的自选星期。")}
+                    repeatRule=RepeatRule(pattern:pattern,weekdays:Set(days))
+                }
                 return AgentTimeBlock(title: title,startAt:start,endAt:end,domain:group,notes:row["notes"] as? String ?? "",
                                       kind:(row["kind"] as? String).flatMap(PlannedItem.Kind.init(rawValue:)) ?? .task,
                                       projectID:id,isAllDay:row["all_day"] as? Bool ?? false,
-                                      priority:row["priority"] as? Int ?? 2,reminder:reminder,steps:row["steps"] as? [String])
+                                      priority:row["priority"] as? Int ?? 2,reminder:reminder,steps:row["steps"] as? [String],repeatRule:repeatRule)
             }
             let items = try AgentPlanning.make(proposed,state:state,calendar:calendar)
             var draft = state
@@ -462,15 +524,31 @@ struct AgentToolRun {
             guard !rows.isEmpty else { throw DeskError("请选择要改期的事项。") }
             var revised = state.items
             var updated: [PlannedItem] = []
+            var movedIDs=Set<UUID>()
             for row in rows {
                 guard let raw = row["id"] as? String, let id = UUID(uuidString: raw),
-                      let index = revised.firstIndex(where: { $0.id == id && !$0.isCompleted }) else { throw DeskError("没有找到要重排的事项。") }
+                      movedIDs.insert(id).inserted,let index = revised.firstIndex(where: { $0.id == id && !$0.isCompleted }) else { throw DeskError("没有找到要重排的事项，或提交了重复编号。") }
                 var item = revised[index]
-                guard item.scheduling?.locked != true,item.calendarEventID==nil else {
+                guard item.scheduling?.locked != true,item.calendarEventID==nil,item.purpose==nil else {
                     throw DeskError("「"+item.title+"」已锁定或关联日历，保留原时段。")
                 }
-                let start = try checkedDate(row["start_at"]).map { AgentPlanning.honorBoundary($0, domain:item.domain,state:state,calendar:calendar) }
+                let original=item
+                var separate=false
+                if item.repeatRule != nil {
+                    if row["scope"] as? String=="occurrence" {
+                        guard let key=row["occurrence_day"] as? String,key.agendaHas(#"^\d{4}-\d{2}-\d{2}$"#),
+                              let day=PlanClock.date(key+" 00:00",calendar:calendar),let end=calendar.date(byAdding:.day,value:1,to:day),
+                              let stamp=item.starts(between:day,and:end,calendar:calendar).first,item.completionHistory?[key]==nil else{throw DeskError("请明确未完成的那次重复安排。")}
+                        revised[index].skippedDays=(item.skippedDays ?? []).union([key])
+                        item.id=UUID();item.startAt=stamp;item.endAt=original.endAt==nil ? nil:stamp.addingTimeInterval(original.duration)
+                        item.repeatRule=nil;item.skippedDays=nil;item.completionHistory=nil;item.lastCompletion=nil
+                        item.snoozedUntil=nil;item.suppressOccurrence=nil;separate=true
+                    } else if row["scope"] as? String != "series" {throw DeskError("重复日程请说明改哪一次，或明确整个系列。")}
+                } else if let scope=row["scope"] as? String,scope != "item" {throw DeskError("这不是重复日程。")}
+                let supplied = try checkedDate(row["start_at"])
                 let end = try checkedDate(row["end_at"])
+                let start = (supplied ?? (end != nil ? item.startAt:nil)).map {AgentPlanning.honorBoundary($0,domain:item.domain,state:state,calendar:calendar)}
+                if let start,let end,end<=start{throw DeskError("结束时间应晚于开始时间。")}
                 if let start, !item.isAllDay, ReminderTiming.isEditable(item) {
                     item = ReminderTiming.retimed(item,to:start,end:end,calendar:calendar,punctual:false)
                 } else {
@@ -481,7 +559,8 @@ struct AgentToolRun {
                     if let start { item.reminder.spokenPrompt = item.spoken(at:start,calendar:calendar) }
                     item.snoozedUntil = nil;item.suppressOccurrence=nil
                 }
-                revised[index] = item; updated.append(item)
+                if separate {revised.append(item)}else{revised[index]=item}
+                updated.append(item)
             }
             if requiresOpenSlot {try validateOpenings(updated,ignoring:Set(updated.map(\.id)))}
             replan = true; cards += updated; state.items = revised
@@ -644,7 +723,7 @@ struct AgentToolRun {
          "locked":item.scheduling?.locked==true || item.calendarEventID != nil,
          "deadline":item.scheduling?.deadline.map{PlanClock.stamp($0,calendar:calendar)} as Any? ?? NSNull(),
          "depends_on":item.scheduling?.dependsOn?.uuidString as Any? ?? NSNull(),
-         "completed":item.isCompleted,"steps":item.subtasks.map{["title":$0.title,"completed":$0.isCompleted] as [String:Any]}]
+         "completed":item.isCompleted,"steps":item.subtasks.map{["id":$0.id.uuidString,"title":$0.title,"completed":$0.isCompleted] as [String:Any]}]
     }
     private func memoryObject(_ entry: UserMemoryEntry) -> [String: Any] {
         ["id":entry.id.uuidString,"category":entry.category.rawValue,"content":entry.content,"pinned":entry.pinnedByUser]
@@ -682,7 +761,7 @@ private struct UnfinishedTool:Error {let detail:String}
     }
 
     static let contract = """
-    你是小鲸，帮助用户安排生活。用朴素的中文，只在用户明确委托时执行工具。不要在回复中显示技术标签。
+    你是鲸鲸有条的本机 AI 管家“小鲸”，已通过工具连接当前应用的计划和设置。你可以真正查询和修改这些记录，不是只提供模板。用朴素的中文，只在用户明确委托时执行工具；以工具结果核对完成，不向用户显示技术标签。
     若用户在征求意见后明确要求把目标写进已有课题，以最后的明确指令为准。先查询已有课题编号，沿用原课题。将各节点按时间顺序写入 goal，每行一项，保留日期、时刻、阶段和相对顺序。只有月份或“初稿完成后”时保留原话。未给完整起止日期时 start_date 和 end_date 都留空。组会等背景不是新增日程的指令。若工具报错，按返回的具体原因修正该项参数再试，不要重复已成功的操作。
     语音常带停顿、重复和改口，以用户最后明确说出的时间和动作优先。区分取消一条日程、仅关闭提醒、取消某次重复、移回未排期和完成。recent_card_ids 按界面顺序列出当前对话可引用的编号。先按序号查原事项，不凭相似名称猜目标。缺少一个字段时只追问这一个。跨话题或已撤销的卡片不可复用。不得把自己的建议当成用户指令。
     用户说“能不能帮我把……改到……”是委托。用已有日程编号执行改期。只换日期时保留原时段和提醒。未调用改期工具、工具报错或未改变排期时，不得声称已修改。仅咨询是否合适、假设、询问原因、否定请求不执行。
@@ -699,9 +778,10 @@ private struct UnfinishedTool:Error {let detail:String}
 
     func respond(_ text: String, state: PlanState, now: Date, calendar: Calendar, access: ModelAccess?,
                  history: [DeskMessage] = [], context:PlannerContext=PlannerContext(), references:[AgentReference]=[],
-                 calendarRead:(@MainActor (DateInterval) async ->[CalendarItem]?)?=nil) async throws -> AgentOutcome {
+                 calendarRead:(@MainActor (DateInterval) async ->[CalendarItem]?)?=nil,
+                 progress:(@MainActor (String)->Void)?=nil) async throws -> AgentOutcome {
         if let access {
-            do { return try await respondOnline(text,state:state,now:now,calendar:calendar,access:access,history:history,context:context,references:references,calendarRead:calendarRead) }
+            do { return try await respondOnline(text,state:state,now:now,calendar:calendar,access:access,history:history,context:context,references:references,calendarRead:calendarRead,progress:progress) }
             catch is CancellationError { throw CancellationError() }
             catch let error as UnfinishedTool {throw DeskError(error.detail)}
             catch {
@@ -720,14 +800,15 @@ private struct UnfinishedTool:Error {let detail:String}
 
     private func respondOnline(_ text: String, state: PlanState, now: Date, calendar: Calendar, access: ModelAccess,
                                history: [DeskMessage],context:PlannerContext,references:[AgentReference],
-                               calendarRead:(@MainActor (DateInterval) async ->[CalendarItem]?)?) async throws -> AgentOutcome {
+                               calendarRead:(@MainActor (DateInterval) async ->[CalendarItem]?)?,
+                               progress:(@MainActor (String)->Void)?) async throws -> AgentOutcome {
         let prior=references+history.suffix(8).flatMap{$0.references ?? []}
         var work = AgentToolRun(state:state,now:now,calendar:calendar,context:context,references:prior)
         work.userRequest=text
         work.requiresOpenSlot=["空档","空闲时段","避开冲突","不冲突"].contains(where:text.contains)
         let selected=history.last
         let useSelected=selected?.source=="localRecord" && ["这条笔记","这条记录","刚才的笔记","刚才的记录"].contains(where:text.contains)
-        let agendaSelection=AgendaDialogue.current(history,now:now)
+        let agendaSelection=AgendaDialogue.referenceContext(history,request:text,now:now)
         let typedSelection=agendaSelection?.agendaTicket != nil && agendaSelection?.cards?.isEmpty == false
         var input: [[String: Any]] = history.suffix(12).filter { ["user","assistant"].contains($0.role) &&
             ($0.source != "localRecord" || (useSelected && $0.id==selected?.id) || (typedSelection && $0.id==agendaSelection?.id)) && !AssistantPrivacy.containsSecret($0.text) }
@@ -739,12 +820,26 @@ private struct UnfinishedTool:Error {let detail:String}
                                         "coaching":state.autonomy.enableHabitCoaching,"delivery_tone":state.autonomy.coachingTone.rawValue,
                                         "coaching_domains":state.autonomy.coachingDimensions.map(\.rawValue).sorted(),
                                         "memory":memory]
-        if context.shareSummary {
-            if let recent=AgendaDialogue.current(history,now:now),(recent.source != "localRecord" || recent.agendaTicket != nil),
+        metadata["platform"]="macOS"
+        metadata["supported_actions"]=(AgentTools.functions+[AgentTools.preferences]).compactMap{$0["name"] as? String}
+        if PlanCancellation.instruction(text) != nil,text.agendaHas("这些|那些|这几|那几|刚才|前面|之前|上面") {
+            metadata["prior_cancellation_requests"]=history.suffix(60).filter{
+                $0.role=="user" && $0.source != "localRecord" && !$0.reversed &&
+                !AssistantPrivacy.containsSecret($0.text) && PlanCancellation.instruction($0.text) != nil
+            }.suffix(10).map{["text":String($0.text.prefix(400)),"at":$0.sentAt.map{PlanClock.stamp($0,calendar:calendar)} ?? ""]}
+            metadata["prior_request_usage"]="仅解释本轮指向，不授权重放旧操作；本轮明确给出的范围优先。"
+        }
+        // References explicitly used in the current dialogue are task data,
+        // independent of the optional computer-activity summary.
+        if text.agendaHas("第.+(?:项|条|个)|刚才|这些|那些|这几|那几|上面|前面|上一|上次|这条|那条|它|这个|那个") {
+            if let recent=agendaSelection,(recent.source != "localRecord" || recent.agendaTicket != nil),
                let cards=recent.cards,!cards.isEmpty,cards.count<=12,
-               cards.allSatisfy({card in state.items.contains{item in item==card && item.purpose==nil}}) {
+               cards.allSatisfy({card in !AssistantPrivacy.containsSecret(card.title) && state.items.contains{item in item==card && item.purpose==nil}}) {
                 metadata["recent_card_ids"]=cards.map{$0.id.uuidString}
+                metadata["recent_cards"]=cards.map{["id":$0.id.uuidString,"title":$0.title,"completed":$0.isCompleted,"recurring":$0.repeatRule != nil] as [String:Any]}
             }
+        }
+        if context.shareSummary {
             var rhythm=["desk_minutes":context.deskMinutes,"focus_minutes":context.focusMinutes,"breaks":context.breaks]
             rhythm["input_active_minutes"]=context.activeInputMinutes
             if let attention=context.attention, attention.mode != .disabled {
@@ -776,18 +871,19 @@ private struct UnfinishedTool:Error {let detail:String}
         let directed=ScheduleMove.directed(text)
         let spoken=AgendaSpeech(text)
         let cancellation=PlanCancellation.instruction(text) != nil
-        let readOnly=(((language.asksForInformation(text) && !spoken.requested) || spoken.readOnly) && !cancellation && !directed && !goalUpdate && !controlsAllowed) ||
-            WorkspaceIntents.forbidsWrites(text) || spoken.withdrawn || explanatory
-        let reads=Set(["get_schedule_and_conflicts","find_available_time","search_workspace","search_tasks","read_user_memory","get_app_status"])
+        let scoped=AgentRequestScope.hasScopedChange(text)
+        let readOnly=((((language.asksForInformation(text) && !spoken.requested) || spoken.readOnly) && !cancellation && !directed && !goalUpdate && !controlsAllowed) ||
+            WorkspaceIntents.forbidsWrites(text) || spoken.withdrawn || explanatory) && !scoped
+        let reads=Set(["get_schedule_and_conflicts","find_available_time","search_workspace","search_tasks","get_task_details","read_user_memory","get_app_status"])
         var tools=(access.endpoint.service == .openai ? AgentTools.specifications:AgentTools.functions).filter {
             let name=$0["name"] as? String ?? ""
             if readOnly {return $0["type"] as? String=="web_search" || reads.contains(name)}
             if goalUpdate {return reads.contains(name) || name=="upsert_project" ||
                 (ButlerLanguage.includesTask(text) && ["schedule_time_blocks","set_task_steps"].contains(name))}
-            if directed {return reads.contains(name) || name=="reschedule_or_rebalance" || name=="shift_unfinished_tasks" || name=="cancel_tasks"}
+            if directed {return reads.contains(name) || name=="reschedule_or_rebalance" || name=="shift_unfinished_tasks" || name=="cancel_tasks" || name=="update_tasks"}
             return true
         }
-        if controls != nil && !readOnly && !ButlerLanguage.denied(text) {
+        if controls != nil && !readOnly && (!ButlerLanguage.denied(text) || scoped) {
             if controlsAllowed && !goalUpdate && !ButlerLanguage.includesTask(text) && !directed {
                 tools=tools.filter{($0["name"] as? String)=="get_app_status"}
             }
@@ -795,12 +891,21 @@ private struct UnfinishedTool:Error {let detail:String}
         }
         let allowed=Set(tools.compactMap{$0["name"] as? String})
         work.cancellationAllowed=allowed.contains("cancel_tasks")
+        instructions+="\n应用能力目录是 supported_actions。本轮只开放读工具时，是为了尊重查询或讨论意图，不代表软件缺少写能力，不要让用户去开管理员或系统日历权限。改名称、备注、时长、提醒、子步骤用 get_task_details 核对原值后 update_tasks；没要求的字段用 null。明确每周、工作日等长期安排要设置 repeat_rule，自选星期用 repeat_weekdays，不能只建一周却声称长期重复。"
         var retriedCancellation=false
-        for _ in 0..<6 {
-            let answer=try await client.turn(access:access,instructions:instructions,input:input,tools:tools)
+        for round in 0..<8 {
+            progress?(round==0 ? "正在理解你的安排…":"正在核对执行结果…")
+            let answer:ResponseTurn
+            do {answer=try await client.turn(access:access,instructions:instructions,input:input,tools:tools)}
+            catch is CancellationError {throw CancellationError()}
+            catch {
+                if work.state != state || work.preferencePatch != nil {throw UnfinishedTool(detail:"这批修改尚未保存，连接中断后已全部保留原状，请重试。")}
+                throw error
+            }
             for source in answer.citations where !refs.contains(source) {refs.append(source)}
             work.trustedReferences+=answer.references
             let calls=answer.outputs.filter{$0["type"] as? String == "function_call"}
+            guard calls.count<=18 else{throw UnfinishedTool(detail:"这次操作数量异常，尚未保存任何修改。")}
             guard !calls.isEmpty else {
                 if let detail=outstanding.values.sorted().first {
                     throw UnfinishedTool(detail:detail+" 本轮没有写入，原计划已保留。")
@@ -852,9 +957,7 @@ private struct UnfinishedTool:Error {let detail:String}
                         cards:work.cards,replan:work.replan,matches:changed.map(\.projectHit),localOnly:true)
                 }
                 if directed && !readOnly {
-                    let edits=work.state.items.filter{new in
-                        state.items.contains{old in old.id==new.id && (new.startAt != old.startAt || new.endAt != old.endAt)}
-                    }
+                    let edits=work.cards.filter{new in work.state.items.contains(new) && !state.items.contains(new)}
                     guard !edits.isEmpty else {
                         let prompt=reply.count<=140 && (reply.hasSuffix("？") || reply.hasSuffix("?")) ? reply :
                             "请说出原事项和目标时间，例如「把周三的组会改到周四下午三点」。"
@@ -881,6 +984,9 @@ private struct UnfinishedTool:Error {let detail:String}
                     ticket.series=text.agendaHas("整个系列|所有重复|全部场次|whole series|entire series")
                     return AgentOutcome(state:state,text:reply,cards:Array(work.taskSearchCandidates.prefix(100)),agendaTicket:ticket)
                 }
+                if work.state != state,let receipt=AgentTaskEdits.receipt(before:state,after:work.state,cards:work.cards,calendar:calendar,language:context.uiLanguage) {
+                    return AgentOutcome(state:work.state,text:receipt,cards:work.cards,references:refs,replan:work.replan)
+                }
                 return AgentOutcome(state:work.state,text:reply.isEmpty ? "已处理。" : String(reply.prefix(3200)),cards:work.cards,
                                     references:refs,replan:work.replan)
             }
@@ -888,6 +994,11 @@ private struct UnfinishedTool:Error {let detail:String}
             for call in calls {
                 guard let id=call["call_id"] as? String,let name=call["name"] as? String,
                       let arguments=call["arguments"] as? String,!id.isEmpty else{throw DeskError("这次工具请求没有生成完整。")}
+                let phase=["search_tasks":"正在核对日程…","get_task_details":"正在核对日程…","get_schedule_and_conflicts":"正在核对日程…",
+                           "find_available_time":"正在查找空档…","cancel_tasks":"正在整理修改…","update_tasks":"正在整理修改…",
+                           "schedule_time_blocks":"正在整理修改…","reschedule_or_rebalance":"正在整理修改…","upsert_project":"正在整理课题…",
+                           "search_public_information":"正在检索资料…","read_public_reference":"正在检索资料…"]
+                progress?(phase[name] ?? "正在核对执行结果…")
                 if !seen.insert(id).inserted { throw DeskError("收到了重复的请求。") }
                 var result:[String:Any]
                 var failureKey=id

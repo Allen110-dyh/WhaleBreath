@@ -5,7 +5,29 @@ const agentStamp=()=>JSON.stringify(agentFields.map(k=>db[k]));
 const agentChanged=run=>agentFields.filter(k=>JSON.stringify(run.base[k])!==JSON.stringify(run.db[k]));
 const agentConflict=run=>agentChanged(run).some(k=>JSON.stringify(db[k])!==JSON.stringify(run.base[k]));
 const legacyAsk=ask;
-function agentPolicy(request){return DesktopAgent.policy(db,now(),request)+(p().language==='en'?'\nRespond in concise English by default. Preserve user-provided names. Follow an explicit request for another language.':'')+'\nrecent_card_ids '+JSON.stringify(threadObject().context||[])}
+function conversationTaskContext(request,target=threadObject()){
+ const rows=target.messages.slice(0,-1),back=/刚才|上面|前面|上一|上次|第.+(?:项|条|个)/.test(request);
+ for(let i=rows.length-1;i>=Math.max(0,rows.length-16);i--){
+  const row=rows[i];
+  if(row.reversed||row.proposalID||row.previewOnly)return [];
+  if(!row.user&&row.projects?.length)return [];
+  if(row.user){
+   if(/撤销|撤回|算了不改|别执行/.test(row.text))return [];
+   if(!/[?？]|为什么|怎么|哪些|什么/.test(row.text)&&/安排|提醒|记下|添加|新建|改到|删除|取消|修改/.test(row.text)&&!/刚才|上面|前面|上一|第.+(?:项|条|个)/.test(row.text))return [];
+   continue;
+  }
+  const snapshot=row.contextSnapshot||(row.pendingCancellation?row.cards:null),time=row.contextAt||row.pendingCancellation;
+  if(snapshot?.length&&time&&Date.now()-time<=1800000&&snapshot.every(old=>{const current=db.tasks.find(x=>x.id===old.id);return current&&JSON.stringify(current)===JSON.stringify(old)}))return snapshot;
+  if(!back)return [];
+ }
+ return [];
+}
+function agentPolicy(request){
+ const previous=DesktopAgent.cancellationRequest(request)&&/这些|那些|这几|那几|刚才|前面|之前|上面/.test(request)?
+  threadObject().messages.slice(-60).filter(x=>x.user&&x.text!==request&&DesktopAgent.cancellationRequest(x.text)).slice(-10).map(x=>x.text.slice(0,400)):[];
+ const context=conversationTaskContext(request);
+ return DesktopAgent.policy(db,now(),request)+(p().language==='en'?'\nRespond in concise English by default. Preserve user-provided names. Follow an explicit request for another language.':'')+'\nrecent_card_ids '+JSON.stringify(context.map(x=>x.id))+'\nrecent_cards '+JSON.stringify(context.map(x=>({id:x.id,title:x.title,date:x.date,time:x.time})))+(previous.length?'\n之前的用户删除请求，仅帮助解释本轮指向，不能重放，本轮范围优先：'+JSON.stringify(previous):'');
+}
 function executionReceipt(run){
  const lines=[];
  const cancellations=run.changes.filter(x=>x.name==='cancel_tasks');
@@ -46,9 +68,11 @@ async function commitAgent(run,target,reply){
  const changedTasks=run.db.tasks.filter(x=>!run.base.tasks.some(y=>x.id===y.id&&JSON.stringify(x)===JSON.stringify(y)));
  target.context=changedTasks.map(x=>x.id);
  target.toolCalls=(target.toolCalls||[]).slice(-16);
+ target.toolCalls=target.toolCalls.map(x=>({...x,result:x.result==='待保存'?'已保存':x.result}));
  const receipt=executionReceipt(run);
  if(receipt||reply)msg(receipt||reply,false,target);
  const last=target.messages.at(-1);if(last){last.cards=changedTasks.map(x=>({id:x.id,title:x.title,date:x.date,time:x.time,minutes:x.minutes,domain:x.domain}));last.projects=run.db.projects.filter(x=>!run.base.projects.some(y=>x.id===y.id&&JSON.stringify(x)===JSON.stringify(y))).map(x=>x.id);last.undoID=entry?.id}
+ if(last&&changedTasks.length){last.contextSnapshot=structuredClone(changedTasks);last.contextAt=Date.now()}
  if(!receipt&&!reply)msg(run.cards.length?run.cards.map(x=>'已安排「'+x.title+'」 '+(x.date||'未排期')+' '+(x.time||'')).join('\n'):'已更新，可以撤销。',false,target);
 }
 ask=async function(raw){
@@ -63,7 +87,7 @@ ask=async function(raw){
     previous.cards?.length && previous.cards.every(card=>{const live=db.tasks.find(x=>x.id===card.id);return live&&JSON.stringify(live)===JSON.stringify(card)})){
   session.cancellationContext=previous.cards.map(x=>x.id);
  }
- const profile=p().provider+'|'+p().endpoint+'|'+p().model;
+ const profile=p().provider+'|'+p().endpoint+'|'+p().model+'|'+(MacContract.agentToolVersion||1);
  if(target.agentProfile!==profile){target.agentProfile=profile;target.agentTurns=[]}
  let input=(target.agentTurns||[]).slice(-5).flat();
  if(!input.length)input=target.messages.slice(-14,-1).map(x=>({role:x.user?'user':'assistant',content:x.text}));
@@ -72,7 +96,7 @@ ask=async function(raw){
  target.toolCalls=[];
  let finalReply='',finished=false,failedCalls=new Map(),queryCards=[],queryProjects=[],retriedCancellation=false;
  try{
-  for(let step=0;step<12;step++){
+  for(let step=0;step<8;step++){
    target.processing=step?'正在核对执行结果…':'正在理解你的安排…';if(chatOpen)drawChat();
    const reply=await api('agent',{provider:p().provider,endpoint:p().endpoint,model:p().model,protocol:p().protocol||'automatic',options:p().modelOptions||{},instructions:agentPolicy(request)+(session.cancellationContext?'\n当前答复选择了上轮明确删除请求中的全部候选，范围为 '+JSON.stringify(session.cancellationContext):'')+(retriedCancellation?'\n运行器核验：search_tasks 和 cancel_tasks 已注册。请按当前用户请求查询具体事项再调用工具，范围确实不清才追问，不能沿用历史答复中的能力限制。':''),tools:DesktopAgent.schemas,input});
    if(activeTurn!==turn)return;
@@ -91,6 +115,8 @@ ask=async function(raw){
    }
    for(const call of calls){
     if(activeTurn!==turn)return;
+    target.processing=({'search_tasks':'正在核对日程…','get_task_details':'正在核对日程…','find_available_time':'正在查找空档…','search_public_information':'正在检索资料…','read_public_reference':'正在检索资料…','upsert_project':'正在整理课题…'})[call.name]||'正在整理修改…';
+    if(chatOpen)drawChat();
     let result;
     const failureKey=call.name+'|'+(call.arguments?.id||call.arguments?.project_id||call.arguments?.url||'');
     try{
@@ -105,7 +131,7 @@ ask=async function(raw){
      if(!result.error&&['get_schedule_and_conflicts','search_workspace','search_tasks'].includes(call.name)){queryCards=(result.items||result.tasks||[]).map(x=>db.tasks.find(t=>t.id===x.id)).filter(Boolean).slice(0,7);queryProjects=(result.projects||[]).map(x=>x.id)}
     }
     catch(e){result={error:e.message,applied:false};failedCalls.set(failureKey,e.message)}
-    target.toolCalls.push({name:call.name,result:result.error?'需要补充':'已完成'});
+    target.toolCalls.push({name:call.name,result:result.error?'需要补充':['search_tasks','get_task_details','get_schedule_and_conflicts','find_available_time','search_workspace','get_app_status','read_user_memory','search_public_information','read_public_reference'].includes(call.name)?'已查询':'待保存'});
     input.push({type:'function_call_output',call_id:call.id||call.name,output:JSON.stringify(result)});
    }
   }
@@ -116,14 +142,18 @@ ask=async function(raw){
   const cancelled=session.changes.filter(x=>x.name==='cancel_tasks');
   if(cancelled.length)finalReply=cancelled.map(x=>x.title).join('\n')+(session.changes.some(x=>x.name!=='cancel_tasks')?'\n其他要求也已处理。':'');
   target.agentTurns=[...(target.agentTurns||[]).slice(-5),input.slice(historyLength)];
+  if(session.changes.length&&!agentChanged(session).length){
+   session.changes=[];finalReply='现有记录已是这个状态，没有重复修改。';
+   target.toolCalls=target.toolCalls.map(x=>({...x,result:x.result==='待保存'?'无需修改':x.result}));
+  }
   if(session.changes.length){
    if(p().execution==='纯顾问'||p().execution==='重排前确认'&&session.replan){
     pending={agent:session,target,expected:snapshot,label:session.cards.map(x=>x.title+' '+(x.date||'未排期')+' '+(x.time||'')).join('\n')||session.changes.map(x=>x.title||x.field).join('、'),reply:finalReply};
     msg((p().execution==='纯顾问'?'当前是纯顾问模式，未写入。':'这是拟调整的计划，尚未写入。')+'\n'+pending.label,false,target);
    }else await commitAgent(session,target,finalReply);
-  }else{msg(finalReply||'没有修改当前安排。',false,target);const last=target.messages.at(-1);last.cards=structuredClone(queryCards);last.projects=queryProjects;if(queryCards.length){target.context=queryCards.map(x=>x.id);if(DesktopAgent.cancellationRequest(request))last.pendingCancellation=Date.now()}}
+  }else{msg(finalReply||'没有修改当前安排。',false,target);const last=target.messages.at(-1);last.cards=structuredClone(queryCards);last.projects=queryProjects;if(queryCards.length){target.context=queryCards.map(x=>x.id);last.contextSnapshot=structuredClone(queryCards);last.contextAt=Date.now();if(DesktopAgent.cancellationRequest(request))last.pendingCancellation=Date.now()}}
   if(p().reply&&!pending)readAloud(target.messages.at(-1).text);
- }catch(e){if(turn===activeTurn)msg(e.message,false,target)}
+ }catch(e){if(turn===activeTurn){target.toolCalls=(target.toolCalls||[]).map(x=>({...x,result:x.result==='待保存'?'未提交':x.result}));msg(e.message,false,target)}}
  finally{if(turn===activeTurn){working=false;target.processing='';save();if(chatOpen)drawChat()}}
 };
 const baseRun=run;

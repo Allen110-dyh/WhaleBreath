@@ -268,7 +268,7 @@ struct RestPresentation: Equatable {
                        habitCounts:habitCounts(on:engine.day(time)),
                        attention:settings.automaticAttention == false ? nil:attentionState.snapshot,
                        priorAutoMinutes:settings.automaticAttention == false ? 0:previousAutoMinutes(at:time),
-                       localNudges:log?.attention?.nudges ?? 0,appStatus:assistantStatus,localPattern:learnedUsage)
+                       localNudges:log?.attention?.nudges ?? 0,appStatus:assistantStatus,localPattern:learnedUsage,uiLanguage:settings.language ?? "zh")
     }
     private func previousAutoMinutes(at t:Double) -> Int {
         guard let previous=engine.cal.date(byAdding:.day,value:-1,to:Date(timeIntervalSince1970:t)) else{return 0}

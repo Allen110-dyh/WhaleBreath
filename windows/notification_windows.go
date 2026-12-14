@@ -301,13 +301,20 @@ func notificationMessage(h uintptr, m uint32, a, b uintptr) bool {
 }
 
 func beginNotificationTest(done func()) {
+    // Rest-window teardown can finish activation messages asynchronously.
+    // Establish a known foreground fixture before checking notification focus.
+    call("SetForegroundWindow",mainWindow)
+    time.AfterFunc(150*time.Millisecond,func(){dispatch(func(){beginStableNotificationTest(done)})})
+}
+func beginStableNotificationTest(done func()) {
 	before := call("GetForegroundWindow")
+    if before!=mainWindow {fail("Notification test setup: main window did not acquire focus")}
 	stage := 0
 	fullHeight := 0.0
 	noticeTest = func(event string, height float64, collapsed bool) {
 		if event == "painted" && stage == 0 {
 			if call("IsWindowVisible", popup) == 0 || call("GetForegroundWindow") != before {
-				fail("Notification stole focus or was not visible")
+                fail(fmt.Sprintf("Notification stole focus or was not visible: %x -> %x (popup %x)",before,call("GetForegroundWindow"),popup))
 			}
 			fullHeight = height
 			stage = 10

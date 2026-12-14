@@ -246,6 +246,26 @@ const mock=({demo,contract})=>{
  await page.evaluate(()=>ask('这些都删掉'));
  assert.equal(await page.evaluate(()=>db.tasks.filter(x=>x.id==='cancel-a'||x.id==='cancel-b').length),2);
  assert.ok((await page.evaluate(()=>threadObject().messages.at(-1).text)).includes('原计划已保留'));
+ const protectedB=await page.evaluate(()=>JSON.stringify(db.tasks.find(x=>x.id==='cancel-b')));
+ await page.evaluate(()=>{
+  const old=db.tasks.find(x=>x.id==='cancel-a');
+  window.agentReplies.push({calls:[
+   {id:'detail-time',name:'reschedule_or_rebalance',arguments:{changes:[{id:old.id,start_at:Whale.shift(today(),1)+' 14:00',end_at:Whale.shift(today(),1)+' 14:30'}]}},
+   {id:'detail-update',name:'update_tasks',arguments:{changes:[{id:old.id,notes:(old.notes||'')+'\n带材料',priority:1,voice_enabled:false,trigger_offset_minutes:-10}]}}
+  ]},{reply:'所有任务都已完成。'});
+ });
+ await page.evaluate(()=>ask('把删除回归甲安排到明天下午两点，持续30分钟，备注后面加带材料，提前十分钟提醒，只弹窗不用语音。删除回归乙别动。'));
+ const edited=await page.evaluate(()=>db.tasks.find(x=>x.id==='cancel-a'));
+ assert.equal(edited.time,'14:00');assert.equal(edited.minutes,30);assert.equal(edited.alert,true);assert.equal(edited.voice,false);assert.equal(edited.lead,10);assert.equal(edited.priority,1);assert.ok(edited.notes.endsWith('带材料'));
+ assert.equal(await page.evaluate(()=>JSON.stringify(db.tasks.find(x=>x.id==='cancel-b'))),protectedB);
+ assert.equal(await page.evaluate(()=>db.tasks.find(x=>x.id==='cancel-a').done?.length||0),0);
+ assert.ok(!(await page.evaluate(()=>threadObject().messages.at(-1).text)).includes('所有任务都已完成'));
+ assert.ok((await page.evaluate(()=>threadObject().toolCalls)).every(x=>x.result==='已保存'));
+ await page.evaluate(()=>roll(stack,redo));
+ const unchanged=await page.evaluate(()=>JSON.stringify(db.tasks));
+ await page.evaluate(()=>window.agentReplies.push({calls:[{id:'no-write',name:'update_tasks',arguments:{changes:[{id:'cancel-a',notes:'不该写入'}]}}]},{reply:'已经更新。'}));
+ await page.evaluate(()=>ask('只给建议，先别改任何东西'));
+ assert.equal(await page.evaluate(()=>JSON.stringify(db.tasks)),unchanged);
  assert.deepEqual(errors,[]);
  console.log('PASS Mac typography contract and offline fonts in 6 themes and 2 languages; UI theme alignment, 6 settings pages, context, linked task cards, atomic changes, failed writes, older undo, recording closure, audio controls and 3 widths');
  await browser.close();server.close();

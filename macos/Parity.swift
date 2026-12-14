@@ -111,6 +111,64 @@ import ImageIO
    cancellationCases.append(["variant":variant,"input":input,"args":args,"failed":failed,
     "remaining":run.state.items.map{["id":$0.id.uuidString,"skip":Array($0.skippedDays ?? []).sorted()] as [String:Any]}])
   }
+  var assistantCases=[[String:Any]]()
+  func assistantSnapshot(_ state:PlanState)->[[String:Any]] {
+   state.items.map{t -> [String:Any] in
+    ["title":t.title,"notes":t.notes,"start":t.startAt.map{PlanClock.stamp($0,calendar:calendar)} as Any? ?? NSNull(),
+     "minutes":Int(t.duration/60),"priority":t.priority,"starred":t.starred,"done":t.isCompleted,
+     "rule":t.repeatRule?.pattern.rawValue as Any? ?? NSNull(),"weekdays":Array(t.repeatRule?.weekdays ?? []).sorted(),
+     "skip":Array(t.skippedDays ?? []).sorted(),"steps":t.subtasks.map{["title":$0.title,"done":$0.isCompleted]},
+     "reminder":["enabled":t.reminder.isEnabled,"voice":t.reminder.voiceEnabled,"offset":t.reminder.triggerOffsetMinutes,"chime":t.reminder.chimeStyle,"warning":t.reminder.endWarningMinutes as Any? ?? NSNull(),"level":t.reminder.popupLevel]]
+   }
+  }
+  for variant in 0..<13 {
+   let start=PlanClock.date("2030-05-11 10:00",calendar:calendar)!
+   var a=PlannedItem(title:"课程甲",notes:"原备注",domain:.horizon,startAt:start,endAt:start.addingTimeInterval(3600),subtasks:[SubtaskItem(title:"准备")])
+   let b=PlannedItem(title:"课程乙",notes:"乙备注",domain:.horizon,startAt:start.addingTimeInterval(7200),endAt:start.addingTimeInterval(10800))
+   if variant==2 || variant==3{a.scheduling=TaskScheduling(locked:true)}
+   if (4...7).contains(variant){a.repeatRule=RepeatRule(pattern:.daily)}
+   if variant==10{a.startAt=nil;a.endAt=nil;a.reminder.isEnabled=false}
+   let initial=PlanState(items:variant==8 || variant==9 ? []:[a,b])
+   let input=initial.items.map{t -> [String:Any] in
+    ["id":t.id.uuidString,"title":t.title,"notes":t.notes,"domain":4,"date":t.startAt.map{LocalClock.day($0,calendar)} ?? "",
+     "time":t.startAt.map{PlanClock.stamp($0,calendar:calendar).suffix(5).description} ?? "","minutes":Int(t.duration/60),
+     "repeat":t.repeatRule?.pattern.title ?? "单次","fixed":t.scheduling?.locked==true,"starred":t.starred,
+     "done":[],"skip":[],"steps":t.subtasks.map{["id":$0.id.uuidString,"title":$0.title,"date":""]},
+     "alert":t.reminder.isEnabled,"voice":t.reminder.voiceEnabled,"lead":-t.reminder.triggerOffsetMinutes,
+     "chime":t.reminder.chimeStyle,"level":t.reminder.popupLevel==2 ? "提醒卡":"轻提醒"]
+   }
+   var calls=[[String:Any]]()
+   var change:[String:Any]=["id":a.id.uuidString,"scope":"item","notes":"补充材料","priority":1,"voice_enabled":false,"trigger_offset_minutes":-10]
+   if variant==1{calls=[["name":"update_tasks","args":["changes":[change,["id":b.id.uuidString,"scope":"item","minutes":-1]]]]]}
+   if variant==2{change=["id":a.id.uuidString,"scope":"item","minutes":30]}
+   if variant==3{change=["id":a.id.uuidString,"scope":"item","notes":"固定事项也可补文字"] }
+   if variant==4{change=["id":a.id.uuidString,"scope":"occurrence","occurrence_day":"2030-05-12","notes":"只改这次"]}
+   if (5...7).contains(variant){
+    var row:[String:Any]=["id":a.id.uuidString,"start_at":"2030-05-13 17:00","end_at":NSNull()]
+    if variant==6{row["scope"]="occurrence";row["occurrence_day"]="2030-05-12"}
+    if variant==7{row["scope"]="series"}
+    calls=[["name":"reschedule_or_rebalance","args":["changes":[row]]]]
+   }
+   if variant==8 || variant==9 || variant==10 {
+    let block:[String:Any]=["title":a.title,"start_at":"2030-05-11 10:00","end_at":"2030-05-11 11:00","domain":"horizon","repeat_rule":"custom","repeat_weekdays":[2,4,6]]
+    calls=[["name":"schedule_time_blocks","args":["blocks":[block]]]]
+    if variant==9{calls+=calls}
+   }
+   if variant==11{change=["id":b.id.uuidString,"scope":"item","notes":"不得改乙"]}
+   if variant==12{change=["id":a.id.uuidString,"scope":"item","step_completion":[["id":a.subtasks[0].id.uuidString,"completed":true]]]}
+   if calls.isEmpty{calls=[["name":"update_tasks","args":["changes":[change]]]]}
+   let request=variant==11 ? "把课程甲改一下，课程乙别动":"请修改这些课程的安排"
+   var run=AgentToolRun(state:initial,now:now,calendar:calendar);run.userRequest=request
+   var failed=false
+   do{for call in calls{_=try run.call(call["name"] as! String,call["args"] as! [String:Any])}}catch{failed=true}
+   let days=(0..<14).map{LocalClock.day(start.addingTimeInterval(Double($0*86400)),calendar)}
+   let occurrences=days.map{day -> Int in
+    let lower=PlanClock.date(day+" 00:00",calendar:calendar)!,upper=lower.addingTimeInterval(86400)
+    return run.state.items.reduce(0){$0+$1.starts(between:lower,and:upper,calendar:calendar).count}
+   }
+   assistantCases.append(["variant":variant,"input":input,"calls":calls,"request":request,"failed":failed,
+                          "remaining":assistantSnapshot(run.state),"days":days,"occurrences":occurrences])
+  }
   let goals=["三月底完成初稿；三月上旬完成仿真；六月之前交稿","第二阶段 试验；第一阶段 调研；结束后 写总结","2027年3月20日前初稿；2月10日对比；3月5日校验","先写方法（3月20日前）；4月 投稿","3月10日 完成初稿，初稿完成后 投稿，2月20日 校验","5月下旬 复核；5月中旬 分析；5月底 总结","2028年2月29日 收尾；2027年2月29日 无效日期","第3步 投稿；第1步 仿真；第2步 检查"]
   let goalCases=goals.map{["raw":$0,"rows":ResearchGoalLine.lines($0).map{["raw":$0.raw,"timing":$0.timing,"body":$0.body]}] as [String:Any]}
   var axisCases=[[String:Any]]()
@@ -244,7 +302,7 @@ import ImageIO
       return ["id":theme.rawValue,"light":colors(.light),"dark":colors(.dark)]
     },
     "layout":["sidebar":170,"drawer":344,"dockedWidth":1040,"maxContent":1100,"margin":24,"gap":16,"inset":18,"radius":16],
-    "cancellationCases":cancellationCases,"radar":records,"toolCases":toolTests,"briefCases":briefCases,"speechCases":speechCases,"goalCases":goalCases,"axisCases":axisCases,"weekCases":weekCases,"learningCases":learningCases,"flowCases":flowCases]
+    "assistantCases":assistantCases,"agentToolVersion":2,"cancellationCases":cancellationCases,"radar":records,"toolCases":toolTests,"briefCases":briefCases,"speechCases":speechCases,"goalCases":goalCases,"axisCases":axisCases,"weekCases":weekCases,"learningCases":learningCases,"flowCases":flowCases]
   try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)
   let bytes=try JSONSerialization.data(withJSONObject:contract,options:[.prettyPrinted,.sortedKeys])
   try bytes.write(to:out.appendingPathComponent("mac-contract.json"),options:.atomic)

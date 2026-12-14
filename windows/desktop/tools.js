@@ -20,7 +20,21 @@ const DesktopAgent=(()=>{
  }
  function str(d){return d?W.day(d)+' '+W.hh(d.getHours()*60+d.getMinutes()):null}
  function end(t){return t.date&&t.time?new Date(+stamp(t.date+' '+t.time)+t.minutes*60000):null}
- function object(t){return {id:t.id,title:t.title,domain:domainIDs[t.domain??0],kind:t.kind||'task',start_at:t.date?(t.time?t.date+' '+t.time:t.date+' 00:00'):null,end_at:str(end(t)),completed:!!t.done?.length,notes:t.notes||'',project_id:t.project||null,steps:(t.steps||[]).map(x=>({title:x.title,completed:!!x.date}))}}
+ function object(t){return {id:t.id,title:t.title,domain:domainIDs[t.domain??0],kind:t.kind||'task',start_at:t.date?(t.time?t.date+' '+t.time:t.date+' 00:00'):null,end_at:str(end(t)),completed:(t.repeat||'单次')==='单次'&&!!t.done?.length,recurring:(t.repeat||'单次')!=='单次',notes:t.notes||'',project_id:t.project||null,steps:(t.steps||[]).map(x=>({id:x.id,title:x.title,completed:!!x.date}))}}
+ const repeatNames={daily:'每天',weekdays:'工作日',weekly:'每周',monthly:'每月',custom:'自定义',none:'单次'};
+ function nullableDefaults(schema,value){
+  if(value==null)return value;
+  if(Array.isArray(value))return value.map(x=>nullableDefaults(schema.items||{},x));
+  if(typeof value==='object'){
+   const out={...value};
+   for(const [key,child]of Object.entries(schema.properties||{})){
+    if(!(key in out)&&Array.isArray(child.type)&&child.type.includes('null'))out[key]=null;
+    else if(key in out)out[key]=nullableDefaults(child,out[key]);
+   }
+   return out;
+  }
+  return value;
+ }
  function duration(title,domain){
   if(domain==='research')return /会议|组会|开会/.test(title)?60:/仿真|论文|写作/.test(title)?120:90;
   if(domain==='body')return 60;if(domain==='horizon')return 30;
@@ -50,7 +64,7 @@ const DesktopAgent=(()=>{
    for(const k of schema.required||[])if(!(k in value))throw Error(path+' 缺少 '+k);
    for(const k of Object.keys(value)){if(!schema.properties?.[k])throw Error('不支持参数 '+k);schemaErrors(schema.properties[k],value[k],path+'.'+k)}
   }else if(type==='array'){
-   if(!Array.isArray(value)||value.length>64)throw Error(path+' 列表无效');
+   if(!Array.isArray(value)||value.length>100)throw Error(path+' 列表无效');
    value.forEach((v,i)=>schemaErrors(schema.items,v,path+'.'+i));
   }else if(type==='integer'){if(!Number.isInteger(value))throw Error(path+' 需要整数')}
   else if(typeof value!==type)throw Error(path+' 类型无效');
@@ -58,7 +72,7 @@ const DesktopAgent=(()=>{
  }
 function policy(db,now,request){
  const p=()=>db.prefs,today=()=>W.day(now),clock=()=>W.hh(now.getHours()*60+now.getMinutes());
- return (C.agentInstructions||'')+'\n你是鲸鲸有条的高级管家，小鲸。使用工具读取和修改这一个应用。当前本机时刻 '+today()+' '+clock()+'。'+
+ return (C.agentInstructions||'')+'\n你是鲸鲸有条的 Windows 本机管家“小鲸”。工具会真正读取和修改此应用的记录，不需要 macOS 日历或管理员权限。当前支持的能力 '+C.agentTools.map(x=>x.name).join(', ')+'。当前本机时刻 '+today()+' '+clock()+'。'+
  '理解口语、上下文、省略和指代。先查现有记录确定对象，不能凭空猜 ID，不能重复创建。对模糊但可从当前对话确定的对象直接处理。'+
  '有多个合理对象时用简短的一句话问清，记住查询列表，支持“第二个”“还是周五”“再晚半小时”。'+
  '明确的增删改请求执行并提供可核对的简短回执。咨询、假设、否定和未说完的话保持原安排。缺时间的事项可进入未排期待办。'+
@@ -93,17 +107,89 @@ function policy(db,now,request){
   if(/日程留着|保留日程|保留安排|只关.*提醒/.test(s)||/(?:取消|关掉|关闭).*提醒/.test(s)&&!/删除|删掉|移除/.test(s))return false;
   return !!s&&!/不要|不用|先别|别删|先不|只讨论|只是问|假设|假如|你觉得|要不要|为什么|为啥|怎么|如何|什么|哪些|多少|几点|是否|是不是|算了|[?？]|[吗么呢]$|\b(?:do not|don't|never|what if|hypothetically|should|how|why|explain|what|which)\b/.test(s);
  }
+ function scopedChange(raw){
+  if(/只(?:是)?(?:讨论|问问|举例|咨询)|仅(?:讨论|举例|咨询)|只给建议|不要执行|先别执行|先不执行|不要实际操作|不做任何修改/.test(raw))return false;
+  const parts=raw.split(/[,，。;；]/).filter(x=>x.trim());
+  return parts.length>1&&parts.some(x=>/别动|不要动|不动|别改|不要改|不修改|不要修改|别删|不要删|不删除|保留/.test(x))&&parts.some(s=>!/不要|先别|别动|不动|别改|不要改|只讨论|为什么|为啥|怎么|如何|假设|[?？]/.test(s)&&/帮我|请|把|将|安排|提醒我|新增|添加|创建|删除|取消|改到|改成|修改|调到|关闭|打开|换成/.test(s));
+ }
+ function protectNamed(raw,before,after){
+  for(const part of raw.split(/[,，。;；]/)){
+   if(!/别动|不要动|不动|别改|不要改|不修改|不要修改|别删|不要删|不删除|保留/.test(part))continue;
+   for(const old of before.tasks.filter(x=>x.title&&part.includes(x.title))){
+    const current=after.tasks.find(x=>x.id===old.id);if(!current)throw Error('本轮要求保留「'+old.title+'」，整批未修改');
+    if(/别删|不要删|不删除|保留/.test(part))continue;
+    if(/时间|日期|时长|排期|时段/.test(part)){
+     if(['date','time','minutes','repeat','weekdays'].some(k=>JSON.stringify(old[k])!==JSON.stringify(current[k])))throw Error('需要保留「'+old.title+'」的时间，整批未修改');
+    }else if(JSON.stringify(old)!==JSON.stringify(current))throw Error('本轮要求不动「'+old.title+'」，整批未修改');
+   }
+  }
+ }
  class Run{
   constructor(db,now=new Date(),live={},request=''){
    this.db=structuredClone(db);this.base=structuredClone(db);this.now=now;this.live=live;this.request=request;this.cards=[];this.replan=false;this.changes=[];this.sources=[];
    this.db.memory??=[];this.db.nudges??=[];this.db.routines??=[];
   }
   find(id){const t=this.db.tasks.find(t=>t.id===id);if(!t)throw Error('事项已变更，请先查询');return t}
+  editTasks(changes){
+   if(!Array.isArray(changes)||!changes.length||changes.length>64||new Set(changes.map(x=>x.id)).size!==changes.length)throw Error('请给出不同编号的具体修改，最多64项');
+   const db=this.db,affected=[];
+   for(const c of changes){
+    const old=this.find(c.id),repeat=(old.repeat||'单次')!=='单次',scope=c.scope||'item';
+    if(old.purpose||old.calendarEventID||old.calendarId)throw Error('系统日历或专用提醒需从对应入口修改');
+    const keys=['title','notes','priority','minutes','project_id','starred','repeat_rule','reminder_enabled','voice_enabled','trigger_offset_minutes','end_warning_minutes','chime_style','popup_level','spoken_prompt','step_completion'];
+    if(!c.detach_project&&!keys.some(k=>c[k]!=null))throw Error('请指出实际要修改的字段');
+    let t=structuredClone(old),separate=false;
+    if(repeat){
+     if(scope==='occurrence'){
+      if(typeof c.occurrence_day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(c.occurrence_day)||!W.occurs(old,c.occurrence_day)||old.done?.includes(c.occurrence_day))throw Error('请指定未完成的那次重复安排');
+      stamp(c.occurrence_day+' 00:00');Object.assign(t,{id:W.uid(),date:c.occurrence_day,repeat:'单次',skip:[],done:[],completions:{},parent:old.id});separate=true;
+     }else if(scope!=='series')throw Error('重复日程请明确某次或整个系列');
+    }else if(scope!=='item'||c.occurrence_day!=null)throw Error('这不是重复安排');
+    const baseline=JSON.stringify(t);
+    if((c.minutes!=null||c.repeat_rule!=null)&&(old.fixed||!repeat&&old.done?.length))throw Error('已完成或固定事项的时间保持不变');
+    if(c.title!=null)t.title=text(c.title,160);
+    if(c.notes!=null){if(typeof c.notes!=='string'||c.notes.length>4000||/(?:sk-(?:proj-|svcacct-)?[a-z0-9_-]{12,}|bearer\s+\S{12,})/i.test(c.notes))throw Error('备注过长或含敏感字段');t.notes=c.notes}
+    if(c.priority!=null){if(!Number.isInteger(c.priority)||c.priority<1||c.priority>3)throw Error('优先级为1至3');t.priority=c.priority}
+    if(c.minutes!=null){if(!Number.isInteger(c.minutes)||c.minutes<1||c.minutes>1440||!t.date||!t.time)throw Error('先确定开始时间，再设置1至1440分钟的时长');t.minutes=c.minutes}
+    if(c.detach_project){if(c.project_id!=null)throw Error('不能同时移除和更换所属课题');t.project=''}
+    else if(c.project_id!=null){if(!db.projects.some(x=>x.id===c.project_id&&!x.archived&&!x.isArchived))throw Error('请选择有效课题');t.project=c.project_id}
+    if(c.starred!=null)t.starred=c.starred;
+    if(c.repeat_rule!=null){
+     if(separate||!t.date||!repeatNames[c.repeat_rule])throw Error('修改长期重复前先确定开始时间和范围');
+     if(c.repeat_rule==='custom'&&(!c.repeat_weekdays?.length||c.repeat_weekdays.some(x=>!Number.isInteger(x)||x<1||x>7)))throw Error('请选择有效自选星期');
+     t.repeat=repeatNames[c.repeat_rule];t.weekdays=(c.repeat_weekdays||[]).map(x=>x-1);
+    }
+    const reminderKeys=['reminder_enabled','voice_enabled','trigger_offset_minutes','end_warning_minutes','chime_style','popup_level','spoken_prompt'];
+    if(reminderKeys.some(k=>c[k]!=null)){
+     const enabled=c.reminder_enabled??!!t.alert;
+     if(enabled&&(!t.date||!t.time||(t.repeat||'单次')==='单次'&&t.done?.length))throw Error('请给未完成的定时事项设置提醒');
+     if(c.reminder_enabled!=null)t.alert=c.reminder_enabled;
+     if(c.voice_enabled!=null)t.voice=c.voice_enabled;
+     if(c.trigger_offset_minutes!=null){if(!Number.isInteger(c.trigger_offset_minutes)||c.trigger_offset_minutes< -1440||c.trigger_offset_minutes>60)throw Error('提前提醒不能超过一天');t.lead=-c.trigger_offset_minutes}
+     if(c.end_warning_minutes!=null){if(!Number.isInteger(c.end_warning_minutes)||c.end_warning_minutes!==-1&&(c.end_warning_minutes<1||c.end_warning_minutes>240))throw Error('请设置有效结束预警');t.endWarning=c.end_warning_minutes===-1?null:c.end_warning_minutes}
+     if(c.chime_style!=null){if(!['none','gentle_chime'].includes(c.chime_style))throw Error('请选择有效提示音');t.chime=c.chime_style}
+     if(c.popup_level!=null){if(![1,2].includes(c.popup_level))throw Error('提醒级别为1或2');t.level=c.popup_level===2?'提醒卡':'轻提醒'}
+     if(c.spoken_prompt!=null)t.spokenPrompt=c.spoken_prompt?text(c.spoken_prompt,220):'';
+    }
+    if(c.step_completion!=null){
+     if(!Array.isArray(c.step_completion)||c.step_completion.length>32||new Set(c.step_completion.map(x=>x.id)).size!==c.step_completion.length)throw Error('请提供有效子步骤编号');
+     for(const patch of c.step_completion){const step=(t.steps||[]).find(x=>x.id===patch.id);if(!step||typeof patch.completed!=='boolean')throw Error('子步骤已变化，请重新查询');step.date=patch.completed?W.day(this.now):''}
+    }
+    if(t.title!==old.title||t.date!==old.date||t.time!==old.time)t.spokenPrompt=c.spoken_prompt||'';
+    if(JSON.stringify(t)===baseline)continue;
+    if(separate){old.skip=[...new Set([...(old.skip||[]),c.occurrence_day])];db.tasks.push(t)}
+    else db.tasks[db.tasks.findIndex(x=>x.id===old.id)]=t;
+    affected.push(t);
+   }
+   this.cards.push(...affected);if(affected.length){this.replan=true;this.changes.push({name:'update_tasks',title:'更新 '+affected.map(x=>x.title).join('、')})}
+   return {items:affected.map(object),changed:affected.length};
+  }
   settings(changes){
    if(!changes?.length||changes.length>25)throw Error('请提供设置变更');
    for(const c of changes){
     if(!fieldMap[c.field]||!['set','add','next'].includes(c.mode))throw Error('设置选项无效');
-    if(!c.evidence||!this.request.includes(c.evidence)||/不要|先别|假设|只讨论|\b(?:do not|don't|never|what if|hypothetically|just asking|only discuss)\b/i.test(this.request))throw Error('需要本轮明确的设置要求');
+    if(!c.evidence||!this.request.includes(c.evidence)||/不要|先别|假设|只讨论|\b(?:do not|don't|never|what if|hypothetically|just asking|only discuss)\b/i.test(this.request)&&!scopedChange(this.request))throw Error('需要本轮明确的设置要求');
+    if(/不要(?:调|改|换|设置)|先别(?:调|改|换)|别动|不(?:调|改)|保持.*不变/.test(c.evidence))throw Error('原话要求保留该设置');
     if(c.mode==='next'&&!['voice','briefingVoice','theme','language'].includes(c.field))throw Error('这一项不能轮换');
     if(c.mode==='add'&&['language','quietStart','quietEnd','quietEnabled'].includes(c.field))throw Error('这一项需要具体选项');
     const k=fieldMap[c.field],p=this.db.prefs;let value=c.value;
@@ -127,16 +213,25 @@ function policy(db,now,request){
   }
   call(name,args={},validate=false){
    const before=structuredClone(this.db),cards=this.cards.slice(),changes=this.changes.slice(),replan=this.replan;
-   try{return this.invoke(name,args,validate)}catch(e){this.db=before;this.cards=cards;this.changes=changes;this.replan=replan;throw e}
+   try{const result=this.invoke(name,args,validate);protectNamed(this.request,before,this.db);return result}catch(e){this.db=before;this.cards=cards;this.changes=changes;this.replan=replan;throw e}
   }
   invoke(name,args={},validate=false){
    if(/先别改任何东西|不要执行|只给建议|仅讨论|先只查/.test(this.request)&&!['get_app_status','get_schedule_and_conflicts','find_available_time','search_workspace','read_user_memory'].includes(name))throw Error('本轮只查询和讨论，保留原安排');
    const spec=schemas.find(t=>t.name===name);
    if(!spec)throw Error('工具未注册');
-   if(validate)schemaErrors(spec.parameters,args);
+   if(validate){args=nullableDefaults(spec.parameters,args);schemaErrors(spec.parameters,args)}
    const db=this.db,now=this.now,today=W.day(now);
    const changed=(title)=>{this.changes.push({name,title})};
    switch(name){
+    case 'get_task_details':{
+     if(!Array.isArray(args.ids)||!args.ids.length||args.ids.length>20||new Set(args.ids).size!==args.ids.length)throw Error('请选择1至20个不同事项');
+     const items=args.ids.map(id=>{
+      const t=this.find(id),content=[t.title,t.notes||'',...(t.steps||[]).map(x=>x.title)].join(' ');
+      if(t.purpose||/(?:sk-(?:proj-|svcacct-)?[a-z0-9_-]{12,}|bearer\s+\S{12,})/i.test(content))throw Error('该事项不可共享给模型，请在本机详情查看');
+      return {...object(t),notes:t.notes||'',priority:t.priority||2,starred:!!t.starred,repeat_rule:Object.keys(repeatNames).find(k=>repeatNames[k]===(t.repeat||'单次'))||null,repeat_weekdays:(t.weekdays||[]).map(x=>x+1),reminder:{isEnabled:!!t.alert,voiceEnabled:t.voice!==false,triggerOffsetMinutes:-(t.lead||0),endWarningMinutes:t.endWarning??null,chimeStyle:t.chime||'gentle_chime',popupLevel:t.level==='提醒卡'?2:1,spokenPrompt:t.spokenPrompt||null}};
+     });return {items};
+    }
+    case 'update_tasks':return this.editTasks(args.changes);
     case 'search_public_information':case 'read_public_reference':throw Error('需要联网，由应用读取公开来源');
     case 'delete_tasks':{
      return this.invoke('cancel_tasks',{targets:(args.ids||[]).map(id=>({id,scope:(this.find(id).repeat||'单次')==='单次'?'item':args.occurrence_day?'occurrence':'series',occurrence_day:args.occurrence_day||null})),include_completed:false});
@@ -215,6 +310,7 @@ function policy(db,now,request){
       const completed=(t.repeat||'单次')==='单次'&&!!t.done?.length;
       if(t.purpose||status!=='all'&&(status==='completed'?!completed:completed))return false;
       const body=norm([t.title,t.notes||'',...(t.steps||[]).map(x=>x.title),...(t.tags||[])].join(' '));
+      if(/(?:sk-(?:proj-|svcacct-)?[a-z0-9_-]{12,}|bearer\s+[a-z0-9_.-]{12,}|AIza[a-z0-9_-]{25,})/i.test(body))return false;
       return !keys.length||keys.some(k=>body.includes(k));
      });
      const page=matches.slice(offset,offset+limit);
@@ -255,31 +351,39 @@ function policy(db,now,request){
       if(explicit&&follow&&explicit>follow)throw Error('明确指定的时间重叠了');
       const finish=start?(explicit||new Date(Math.min(+start+duration(b.title,domain)*60000,follow?+follow:Infinity))):null;
       if(finish&&finish<=start)throw Error('结束应晚于开始');
-      let t={id:W.uid(),title:text(b.title,160),domain:domainIDs.indexOf(domain),notes:String(b.notes||''),kind:start?(b.kind||'task'):'task',project:b.project_id||'',date:start?W.day(start):'',time:start&&!b.all_day?str(start).slice(11):'',minutes:start?Math.round((finish-start)/60000):duration(b.title,domain),priority:Math.max(1,Math.min(3,b.priority||2)),repeat:'单次',done:[],skip:[],steps:[],alert:!!start&&!b.all_day,voice:b.voice_enabled!==false,lead:-(b.trigger_offset_minutes||0),endWarning:b.end_warning_minutes??(domain==='joy'?5:null),level:b.popup_level===2?'提醒卡':'轻提醒',spokenPrompt:b.spoken_prompt||'',chime:b.chime_style||'gentle_chime'};
+      if(b.repeat_rule&&(!start||!repeatNames[b.repeat_rule]||b.repeat_rule==='none'))throw Error('重复安排需要有效的开始日期和重复方式');
+      if(b.repeat_rule==='custom'&&(!b.repeat_weekdays?.length||b.repeat_weekdays.some(x=>!Number.isInteger(x)||x<1||x>7)))throw Error('请选择有效自选星期');
+      let t={id:W.uid(),title:text(b.title,160),domain:domainIDs.indexOf(domain),notes:String(b.notes||''),kind:start?(b.kind||'task'):'task',project:b.project_id||'',date:start?W.day(start):'',time:start&&!b.all_day?str(start).slice(11):'',minutes:start?Math.round((finish-start)/60000):duration(b.title,domain),priority:Math.max(1,Math.min(3,b.priority||2)),repeat:b.repeat_rule?repeatNames[b.repeat_rule]:'单次',weekdays:(b.repeat_weekdays||[]).map(x=>x-1),done:[],skip:[],steps:[],alert:!!start&&!b.all_day,voice:b.voice_enabled!==false,lead:-(b.trigger_offset_minutes||0),endWarning:b.end_warning_minutes??(domain==='joy'?5:null),level:b.popup_level===2?'提醒卡':'轻提醒',spokenPrompt:b.spoken_prompt||'',chime:b.chime_style||'gentle_chime'};
       if(t.domain<0)throw Error('生活分域无效');
       if(t.project&&!db.projects.some(x=>x.id===t.project))throw Error('所属课题不存在');
       t.steps=this.steps(b.steps||[],[]);
       const key=s=>s.replace(/[\s\p{P}]/gu,'').toLowerCase();
-      const match=db.tasks.filter(x=>!x.done?.length&&key(x.title)===key(t.title)&&(!x.date||x.date===t.date&&x.time===t.time));
+      const match=db.tasks.filter(x=>!((x.repeat||'单次')==='单次'&&x.done?.length)&&key(x.title)===key(t.title)&&(!x.date||x.date===t.date&&x.time===t.time)&&((x.repeat||'单次')==='单次'||x.repeat===t.repeat));
       if(match.length>1)throw Error('有多条同名事项，请先查询');
       if(start&&match.length===1&&!/另一个|另外|再加|再建|新的一条/.test(this.request)){
-       const old=match[0];t={...old,...t,id:old.id,notes:old.notes||t.notes,steps:old.steps?.length?old.steps:t.steps};Object.assign(old,t);
+       const old=match[0];t=t.repeat!=='单次'&&old.date?{...old,repeat:t.repeat,weekdays:t.weekdays}:{...old,...t,id:old.id,notes:old.notes||t.notes,steps:old.steps?.length?old.steps:t.steps};Object.assign(old,t);
       }else db.tasks.push(t);
       this.cards.push(t);changed(t.title);
      }
      return {items:this.cards.map(object)};
     }
     case 'reschedule_or_rebalance':{
+     if(!args.changes?.length||new Set(args.changes.map(x=>x.id)).size!==args.changes.length)throw Error('请给出不同事项编号的改期');
      for(const a of args.changes||[]){
-      const t=this.find(a.id),start=stamp(a.start_at),finish=stamp(a.end_at);
-      if(t.fixed||t.done?.length)throw Error('事项已锁定或已完成');
+      const t=this.find(a.id),repeat=(t.repeat||'单次')!=='单次',supplied=stamp(a.start_at),finish=stamp(a.end_at);
+      if(t.fixed||t.purpose||t.calendarEventID||!repeat&&t.done?.length)throw Error('事项已锁定、已完成或属于专用提醒');
+      let base=t,separate=false;
+      if(repeat){
+       if(a.scope==='occurrence'){
+        if(!a.occurrence_day||!/^\d{4}-\d{2}-\d{2}$/.test(a.occurrence_day)||!W.occurs(t,a.occurrence_day)||t.done?.includes(a.occurrence_day))throw Error('请指定未完成的那次重复安排');
+        base={...structuredClone(t),date:a.occurrence_day,repeat:'单次',skip:[],done:[],completions:{}};separate=true;
+       }else if(a.scope!=='series')throw Error('重复日程请明确改哪次或整个系列');
+      }else if(a.scope&&a.scope!=='item')throw Error('这不是重复日程');
+      const start=supplied||(finish&&base.date?stamp(base.date+' '+(base.time||'00:00')):null);
       if(start&&t.domain===0&&start.getHours()*60+start.getMinutes()<boundary(db))start.setHours(Math.floor(boundary(db)/60),boundary(db)%60,0,0);
-      if(!start&&!finish)throw Error('需要新的开始或结束时刻');
-      const at=start||stamp(t.date+' '+t.time);
-      if(!at)throw Error('未排期事项需要开始时刻');
-      if(finish&&finish<=at)throw Error('结束应晚于开始');
-      const n={...t,date:W.day(at),time:str(at).slice(11),minutes:finish?Math.round((finish-at)/60000):t.minutes,auto:false};
-      if(t.repeat!=='单次'){const old=t.date;t.skip=[...new Set([...(t.skip||[]),old])];db.tasks.push({...n,id:W.uid(),repeat:'单次',skip:[],parent:t.id});}
+      if(finish&&(!start||finish<=start))throw Error('结束应晚于有效的开始时间');
+      const n={...base,date:start?W.day(start):'',time:start?str(start).slice(11):'',minutes:finish?Math.round((finish-start)/60000):t.minutes,auto:false,alert:!!start,spokenPrompt:''};
+      if(separate){t.skip=[...new Set([...(t.skip||[]),a.occurrence_day])];n.id=W.uid();n.parent=t.id;db.tasks.push(n);}
       else Object.assign(t,n);
       this.cards.push(n);changed(t.title);
      }
@@ -382,7 +486,7 @@ function policy(db,now,request){
   tool('upsert_milestone','新增、修改、删除倒数日。id 使用已有编号，新建为 null。日期为 YYYY-MM-DD。',{id:stringType(true),title:stringType(),date:stringType(),pinned:bool,month_only:bool,yearly:bool,remove:bool}),
   tool('record_research_note','把导师反馈、进展、目标、阶段、卡点或下一步记入已存在课题。',{project_id:stringType(),kind:{type:'string',enum:['目标','阶段','进展','待解决','导师反馈','下一步']},text:stringType()})
  ];
- const schemas=C.agentTools.concat(extensions);
- return {Run,schemas,extensions,policy,schemaErrors,fieldMap,options,boundary,slots,object,duration,str,stamp,cancellationRequest,allCancellationSelection,mayCancel};
+ const schemas=C.agentTools.concat(extensions.filter(x=>!['update_task_details','set_step_completion'].includes(x.name)));
+ return {Run,schemas,extensions,policy,schemaErrors,fieldMap,options,boundary,slots,object,duration,str,stamp,cancellationRequest,allCancellationSelection,mayCancel,scopedChange};
 })();
 if(typeof module!=='undefined')module.exports=DesktopAgent;

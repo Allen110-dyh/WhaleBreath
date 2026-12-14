@@ -21,6 +21,7 @@ struct PlannerContext {
     var appStatus:[String:String]=[:]
     var localPattern=UsagePattern()
     var localUsageReview:String?
+    var uiLanguage="zh"
 
     func namedCalendar(_ query:String,on day:Date?=nil,calendar:Calendar)->[(name:String,event:CalendarItem,after:Bool)] {
         let relations=["结束之后","结束以后","结束后","之后","以后","散会后","后","开始之前","开始前","之前","以前","前"]

@@ -51,7 +51,6 @@ function classify(t){
 }
 function occurs(t,d){
  if(!t.date||d<t.date||t.skip?.includes(d)||t.until&&d>t.until)return false
- if(t.date===d)return true
  const a=date(t.date),b=date(d),w=b.getDay()
  switch(t.repeat){
  case '每天':return true
@@ -61,7 +60,7 @@ function occurs(t,d){
  case '每月':return a.getDate()===b.getDate()
  case '每年':return d.slice(5)===t.date.slice(5)
  case '自定义':return !!t.weekdays?.includes(w)
- default:return false}
+ default:return t.date===d}
 }
 const completed=(t,d)=>t.repeat&&t.repeat!=='单次'?t.done?.includes(d):!!t.done?.length
 const on=(db,d)=>db.tasks.filter(t=>occurs(t,d)).sort((a,b)=>(a.time||'00:00').localeCompare(b.time||'00:00')||a.priority-b.priority)

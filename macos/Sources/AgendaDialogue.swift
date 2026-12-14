@@ -33,6 +33,27 @@ struct AgendaDialogue {
            !(0...1800).contains(now.timeIntervalSince(time)) {return nil}
         return last
     }
+    static func referenceContext(_ history:[DeskMessage],request:String,now:Date)->DeskMessage? {
+        if let last=current(history,now:now),last.cards?.isEmpty==false{return last}
+        guard request.agendaHas("刚才|上面|前面|上一|上次|第.+(?:项|条|个)") else{return nil}
+        for row in history.suffix(16).reversed() {
+            if row.reversed || row.proposalID != nil || row.previewOnly==true{return nil}
+            if row.role=="assistant",(row.outlineDay != nil || row.projectGoalQuestion != nil ||
+                row.matches?.contains(where:{$0.kind == .project || $0.kind == .knowledge})==true ||
+                (row.operationID != nil && row.cards?.isEmpty != false)){return nil}
+            if row.role=="user" {
+                let speech=AgendaSpeech(row.text)
+                if speech.withdrawn || AgendaSpeech.undo(row.text){return nil}
+                if !speech.readOnly && row.text.agendaHas("安排|提醒|记下|添加|新建|改到|删除|取消|修改") &&
+                    !row.text.agendaHas("刚才|上面|前面|上一|第.+(?:项|条|个)"){return nil}
+                continue
+            }
+            if row.role=="assistant",!row.reversed,row.proposalID==nil,row.previewOnly != true,
+               row.source != "localRecord" || row.agendaTicket != nil,
+               let time=row.sentAt,(0...1800).contains(now.timeIntervalSince(time)),row.cards?.isEmpty==false{return row}
+        }
+        return nil
+    }
     var previous:DeskMessage? {Self.current(history,now:now)}
     var shown:[PlannedItem] {previous?.cards ?? []}
     var today:Date {calendar.startOfDay(for:now)}
@@ -43,6 +64,7 @@ struct AgendaDialogue {
     func evaluate(_ raw:String)throws->AgentOutcome? {
         guard !raw.isEmpty,raw.count<=600 else{return nil}
         let speech=AgendaSpeech(raw)
+        if AgentRequestScope.hasScopedChange(raw){return nil}
         if speech.withdrawn || (previous?.agendaTicket != nil && speech.text.agendaHas(#"^(?:不用|不弄|取消|算|放弃|先这样|不改|不要|都不要|都不选)$"#)) {
             return read("好的，这次没有改动日程。")
         }
@@ -181,7 +203,7 @@ struct AgendaDialogue {
         }
         guard !rows.isEmpty else {
             guard !byReference,!pool.isEmpty,(2...60).contains(words.count),!words.agendaHas("全部|所有|其他|都|不改|别|不想|算了|不要|取消|密钥") else{
-                return read("还没确定你指的是哪条。说一下原事项名称或时间即可。")
+                return read("还没确定你指的是哪条。说一下原事项名称或时间即可。",ticket:request)
             }
             var result=read("没找到对应的事项，原日程没有改动。",ticket:request)
             result.unresolvedSubject=s

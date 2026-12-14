@@ -55,6 +55,8 @@ macos/Sources/AgendaSpeech.swift
 macos/Sources/AgendaTime.swift
 macos/Sources/AgentBriefings.swift
 macos/Sources/AgentPlanning.swift
+macos/Sources/AgentRequestScope.swift
+macos/Sources/AgentTaskEdits.swift
 macos/Sources/AppCommands.swift
 macos/Sources/AppLanguage.swift
 macos/Sources/AppTypography.swift
@@ -191,6 +193,7 @@ tools/files.txt
 tools/package.py
 tools/parity/cancel.cjs
 tools/parity/check.cjs
+tools/parity/details.cjs
 tools/parity/live.cjs
 tools/parity/mac-contract.json
 tools/parity/package-lock.json
