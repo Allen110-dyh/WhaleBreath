@@ -3,6 +3,7 @@ const DesktopAgent=(()=>{
  const W=typeof module!=='undefined'?require('./core.js'):Whale;
  const C=typeof module!=='undefined'?require('./contract.js'):MacContract;
  const R=typeof module!=='undefined'?require('./rules.js'):CrossPlatform;
+ const Day=typeof module!=='undefined'?require('./butler-day.js'):ButlerDay;
  const domainIDs=['research','body','selfCare','joy','horizon'];
  const fieldMap={speechVolume:'volume',cueVolume:'cueVolume',catVolume:'catVolume',rate:'speed',voice:'voice',briefingVoice:'briefVoice',pause:'pauseSeconds',theme:'theme',appearance:'dark',catDisplay:'pet',catSounds:'petSound',careVoice:'careSpeak',careTiming:'care',focusMinutes:'focus',focusBreak:'pause',workMinutes:'work',restMinutes:'rest',waterGoal:'water',exerciseGoal:'exercise',wake:'wake',workStart:'start',sleep:'sleep',motion:'motion',spokenReminders:'speak',autoPlan:'autoPlan',quietStart:'quietStart',quietEnd:'quietEnd',quietEnabled:'quietEnabled',language:'language'};
  const options={
@@ -130,6 +131,37 @@ function policy(db,now,request){
    this.db.memory??=[];this.db.nudges??=[];this.db.routines??=[];
   }
   find(id){const t=this.db.tasks.find(t=>t.id===id);if(!t)throw Error('事项已变更，请先查询');return t}
+  workday(day){
+   return Day.create(this.db,day,this.now,task=>duration(task.title,domainIDs[task.domain]),boundary(this.db));
+  }
+  fitTasks(args){
+   const {day,ids,commit}=args, buffer=args.buffer_minutes??10;
+   Day.readDate(day);
+   if(day<W.day(this.now)||!Array.isArray(ids)||ids.length<1||ids.length>8||new Set(ids).size!==ids.length)throw Error('请选择今天或之后的日期，以及一至八项不同的未排期待办。');
+   if(!Number.isInteger(buffer)||buffer<0||buffer>30)throw Error('休息缓冲应在 0 至 30 分钟之间。');
+   if(commit&&!Day.permitsBooking(this.request))throw Error('本轮只可预览空档，需要明确交代安排才会写入。');
+   const tasks=ids.map(id=>{
+    const task=this.find(id);
+    if(task.date||task.fixed||task.purpose||task.calendarEventID||task.calendarId||task.done?.length||(task.repeat||'单次')!=='单次')throw Error('某项已排期、完成或固定。请重新读取最新待办。');
+    return task;
+   });
+   const {placed,remaining}=this.workday(day).arrange(tasks,buffer);
+   const partial=args.allow_partial===true&&/能排多少|排得下的|排得下多少|有空的先排|能安排的先安排|fit what you can|as many as (?:fit|possible)/i.test(this.request);
+   const staged=commit&&placed.length>0&&(!remaining.length||partial);
+   const message=Day.bookingText({placed,remaining},staged,this.db.prefs.language==='en');
+   if(staged){
+    for(const slot of placed){
+     const start=Day.stamp(slot.start);
+     Object.assign(slot.task,{date:start.slice(0,10),time:start.slice(11),minutes:(slot.end-slot.start)/60000,alert:true,spokenPrompt:'',auto:false});
+     this.cards.push(slot.task);
+    }
+    this.replan=true;
+    this.changes.push({name:'fit_tasks_into_day',title:message});
+   }
+   return {staged,committed:false,system_calendar_covers_day:false,message,
+    proposed:placed.map(({task,start,end})=>({id:task.id,title:task.title,start_at:Day.stamp(start),end_at:Day.stamp(end)})),
+    unplaced:remaining.map(({task,reason})=>({id:task.id,title:task.title,reason}))};
+  }
   editTasks(changes){
    if(!Array.isArray(changes)||!changes.length||changes.length>64||new Set(changes.map(x=>x.id)).size!==changes.length)throw Error('请给出不同编号的具体修改，最多64项');
    const db=this.db,affected=[];
@@ -216,13 +248,23 @@ function policy(db,now,request){
    try{const result=this.invoke(name,args,validate);protectNamed(this.request,before,this.db);return result}catch(e){this.db=before;this.cards=cards;this.changes=changes;this.replan=replan;throw e}
   }
   invoke(name,args={},validate=false){
-   if(/先别改任何东西|不要执行|只给建议|仅讨论|先只查/.test(this.request)&&!['get_app_status','get_schedule_and_conflicts','find_available_time','search_workspace','read_user_memory'].includes(name))throw Error('本轮只查询和讨论，保留原安排');
+   if(/先别改任何东西|不要执行|只给建议|仅讨论|先只查/.test(this.request)&&!['get_app_status','get_schedule_and_conflicts','review_workday','fit_tasks_into_day','find_available_time','search_workspace','search_tasks','get_task_details','read_user_memory'].includes(name))throw Error('本轮只查询和讨论，保留原安排');
    const spec=schemas.find(t=>t.name===name);
    if(!spec)throw Error('工具未注册');
    if(validate){args=nullableDefaults(spec.parameters,args);schemaErrors(spec.parameters,args)}
    const db=this.db,now=this.now,today=W.day(now);
    const changed=(title)=>{this.changes.push({name,title})};
    switch(name){
+    case 'review_workday': {
+     const review=this.workday(args.day);
+     const safe=task=>!/(?:sk-(?:proj-|svcacct-)?[a-z0-9_-]{12,}|bearer\s+\S{12,})/i.test(task.title);
+     const summary=task=>({id:task.id,title:task.title,priority:task.priority,start_at:object(task).start_at});
+     return {day:args.day,longest_free_minutes:review.longest,priorities:review.priorities.filter(safe).map(summary),
+      overdue_count:review.overdue.length,overdue:review.overdue.filter(safe).slice(0,8).map(summary),
+      conflicts:review.conflicts.map(([a,b])=>({first:safe(a.task)?a.task.title:'已占用',second:safe(b.task)?b.task.title:'已占用',start_at:Day.stamp(Math.max(a.start,b.start))})),
+      system_calendar_covers_day:false};
+    }
+    case 'fit_tasks_into_day':return this.fitTasks(args);
     case 'get_task_details':{
      if(!Array.isArray(args.ids)||!args.ids.length||args.ids.length>20||new Set(args.ids).size!==args.ids.length)throw Error('请选择1至20个不同事项');
      const items=args.ids.map(id=>{

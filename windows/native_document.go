@@ -61,7 +61,7 @@ func prepareDesktopAssets(root string) (string, error) {
 func desktopDocument(nonce string) string {
 	b, _ := content.ReadFile("desktop/shell.html")
 	r := string(b)
-	for _, name := range []string{"ui.css", "design.css", "visual.js", "language.js", "contract.js", "rules.js", "goals.js", "core.js", "learning.js", "brief.js", "tools.js", "automation.js", "assistant.js", "ui.js", "flow.js", "experience.js", "experience-ui.js"} {
+	for _, name := range []string{"ui.css", "design.css", "visual.js", "language.js", "contract.js", "rules.js", "goals.js", "core.js", "learning.js", "brief.js", "butler-day.js", "tools.js", "automation.js", "assistant.js", "ui.js", "flow.js", "experience.js", "experience-ui.js"} {
 		x, err := content.ReadFile("desktop/" + name)
 		if err != nil {
 			panic(err)
