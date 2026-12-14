@@ -31,6 +31,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node ../tools/parity/check.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node ../tools/parity/cancel.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Test the embedded interface and interaction flows
         run: |
           npm ci --prefix ../tools/parity --ignore-scripts --no-audit --no-fund

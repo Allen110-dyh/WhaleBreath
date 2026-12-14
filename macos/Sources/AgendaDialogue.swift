@@ -16,6 +16,7 @@ struct AgendaTicket:Codable,Equatable {
     var series=false
     var occurrence:Date?
     var reminder=false
+    var includeCompleted:Bool?
 }
 
 struct AgendaDialogue {
@@ -59,6 +60,10 @@ struct AgendaDialogue {
             }
             return nil
         }
+        // Complex sets need semantic extraction and the same bounded model tool,
+        // rather than an ambiguous single-item matcher consuming the request.
+        if PlanCancellation.plural(raw){return nil}
+        if PlanCancellation.instruction(raw) != nil,raw.agendaHas("已完成|完成记录"){return nil}
         if let batch=try batch(speech) {return batch}
         if let edit=try edit(speech) {return edit}
         return try create(speech)
@@ -130,6 +135,13 @@ struct AgendaDialogue {
         let reply=speech.text.agendaDrop(#"^(?:就|选|是|要|那就|嗯|对|改成|换成|还是|大概|定在|放在|放到|我是说|不对|不是[,，])+"#).agendaTrim
         guard !reply.isEmpty,reply.count<64 else{return nil}
         var ticket=pending
+        if ticket.slot == .choose,ticket.action == .remove,PlanCancellation.allSelection(speech.original),!shown.isEmpty {
+            let targets=shown.map{PlanCancellation.Target(id:$0.id,scope:$0.repeatRule==nil ? "item":ticket.series ? "series":"occurrence",day:$0.repeatRule != nil && !ticket.series ? ticket.occurrence.map{LocalClock.day($0,calendar)}:nil)}
+            // Do not apply an old model-generated list to a newly edited schedule.
+            guard shown.allSatisfy({card in state.items.contains(card)}) else{return read("日程已有新修改，请重新查询后删除。")}
+            let (updated,affected)=try PlanCancellation.apply(targets,includeCompleted:ticket.includeCompleted==true,to:state,now:now,calendar:calendar)
+            return AgentOutcome(state:updated,text:PlanCancellation.receipt(targets,items:affected),cards:affected,replan:true)
+        }
         switch ticket.slot {
         case .browse:return nil
         case .choose:

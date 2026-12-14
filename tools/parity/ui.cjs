@@ -210,6 +210,42 @@ const mock=({demo,contract})=>{
  await page.waitForFunction(()=>document.documentElement.lang==='zh-CN');
  assert.equal((await page.locator('[data-a="tab:0"]').innerText()).trim(),'今日');
  assert.equal(await page.evaluate(()=>db.tasks.find(t=>t.id==='language-user-title').title),'计划');
+ await page.evaluate(()=>{
+  db.prefs.execution='自动执行';db.prefs.model='fixture-model';
+  db.tasks.push({...makeTask({title:'删除回归甲'}),id:'cancel-a'},
+                {...makeTask({title:'删除回归乙'}),id:'cancel-b'},
+                {...makeTask({title:'删除回归旧记录'}),id:'cancel-done',done:[today()]});
+  const args={targets:['cancel-a','cancel-b'].map(id=>({id,scope:'item',occurrence_day:null})),include_completed:false};
+  window.cancelFixture=args;
+  window.agentReplies.push(
+   {reply:'当前没有删除接口。'},
+   {calls:[{id:'cancel-search',name:'search_tasks',arguments:{queries:['删除回归'],status:'pending',offset:0,limit:100}}]},
+   {calls:[{id:'cancel-write',name:'cancel_tasks',arguments:args}]},
+   {reply:'我不能直接删除。'});
+ });
+ await page.evaluate(()=>ask('帮我删除删除回归甲和删除回归乙'));
+ assert.equal(await page.evaluate(()=>db.tasks.some(x=>x.id==='cancel-a'||x.id==='cancel-b')),false);
+ assert.equal(await page.evaluate(()=>db.tasks.some(x=>x.id==='cancel-done')),true);
+ assert.ok((await page.evaluate(()=>threadObject().messages.at(-1).text)).includes('已删除 2 项'),await page.evaluate(()=>threadObject().messages.at(-1).text));
+ await page.evaluate(()=>roll(stack,redo));
+ assert.equal(await page.evaluate(()=>db.tasks.filter(x=>x.id==='cancel-a'||x.id==='cancel-b').length),2);
+ await page.evaluate(()=>{
+  const target=threadObject(),cards=structuredClone(db.tasks.filter(x=>['cancel-a','cancel-b'].includes(x.id)));
+  target.messages.push({id:uid(),text:'请选择要删除的课程',user:false,cards,pendingCancellation:Date.now()});
+  window.agentReplies.push({calls:[{id:'cancel-selection',name:'cancel_tasks',arguments:window.cancelFixture}]},{reply:'已处理。'});
+ });
+ await page.evaluate(()=>ask('这几项都是'));
+ assert.equal(await page.evaluate(()=>db.tasks.some(x=>x.id==='cancel-a'||x.id==='cancel-b')),false);
+ await page.evaluate(()=>roll(stack,redo));
+ await page.evaluate(()=>{
+  const target=threadObject(),cards=structuredClone(db.tasks.filter(x=>['cancel-a','cancel-b'].includes(x.id)));
+  target.messages.push({id:uid(),text:'请选择要删除的课程',user:false,cards,pendingCancellation:Date.now()});
+  db.tasks.find(x=>x.id==='cancel-a').notes='查询之后发生的新修改';
+  window.agentReplies.push({calls:[{id:'cancel-stale',name:'cancel_tasks',arguments:window.cancelFixture}]},{reply:'已经删除。'});
+ });
+ await page.evaluate(()=>ask('这些都删掉'));
+ assert.equal(await page.evaluate(()=>db.tasks.filter(x=>x.id==='cancel-a'||x.id==='cancel-b').length),2);
+ assert.ok((await page.evaluate(()=>threadObject().messages.at(-1).text)).includes('原计划已保留'));
  assert.deepEqual(errors,[]);
  console.log('PASS Mac typography contract and offline fonts in 6 themes and 2 languages; UI theme alignment, 6 settings pages, context, linked task cards, atomic changes, failed writes, older undo, recording closure, audio controls and 3 widths');
  await browser.close();server.close();

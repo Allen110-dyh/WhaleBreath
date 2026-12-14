@@ -83,6 +83,34 @@ import ImageIO
   ])
 
 
+  var cancellationCases=[[String:Any]]()
+  for variant in 0..<10 {
+   let start=now.addingTimeInterval(86400)
+   let a=PlannedItem(title:"课程甲",domain:.horizon,startAt:start,endAt:start.addingTimeInterval(3600))
+   var b=PlannedItem(title:"课程乙",domain:.horizon,startAt:start,endAt:start.addingTimeInterval(3600))
+   if variant==1{b.scheduling=TaskScheduling(locked:true)}
+   if variant==2{b.isCompleted=true}
+   if (3...5).contains(variant){b.repeatRule=RepeatRule(pattern:.daily)}
+   if variant==6 || variant==7{b.scheduling=TaskScheduling(dependsOn:a.id)}
+   let initial=PlanState(items:[a,b])
+   let input=initial.items.map{t -> [String:Any] in
+    ["id":t.id.uuidString,"title":t.title,"notes":t.notes,"domain":4,
+     "date":t.startAt.map{LocalClock.day($0,calendar)} ?? "","time":"10:00","minutes":60,
+     "repeat":t.repeatRule==nil ? "单次":"每天","fixed":t.scheduling?.locked==true,
+     "done":t.isCompleted ? ["2030-05-10"]:[],"skip":[],
+     "dependsOn":t.scheduling?.dependsOn?.uuidString as Any? ?? NSNull(),"steps":[]]
+   }
+   var targets:[[String:Any]]=[["id":a.id.uuidString,"scope":"item","occurrence_day":NSNull()]]
+   if variant != 6 {targets.append(["id":b.id.uuidString,"scope":variant==4 ? "occurrence":variant==5 ? "series":"item","occurrence_day":variant==4 ? "2030-05-11" as Any:NSNull()])}
+   if variant==8{targets=[targets[0],targets[0]]}
+   if variant==9{targets[1]["id"]=UUID().uuidString}
+   let args:[String:Any]=["targets":targets,"include_completed":false]
+   var run=AgentToolRun(state:initial,now:now,calendar:calendar);run.userRequest="删除这些课程安排"
+   var failed=false
+   do{_=try run.call("cancel_tasks",args)}catch{failed=true}
+   cancellationCases.append(["variant":variant,"input":input,"args":args,"failed":failed,
+    "remaining":run.state.items.map{["id":$0.id.uuidString,"skip":Array($0.skippedDays ?? []).sorted()] as [String:Any]}])
+  }
   let goals=["三月底完成初稿；三月上旬完成仿真；六月之前交稿","第二阶段 试验；第一阶段 调研；结束后 写总结","2027年3月20日前初稿；2月10日对比；3月5日校验","先写方法（3月20日前）；4月 投稿","3月10日 完成初稿，初稿完成后 投稿，2月20日 校验","5月下旬 复核；5月中旬 分析；5月底 总结","2028年2月29日 收尾；2027年2月29日 无效日期","第3步 投稿；第1步 仿真；第2步 检查"]
   let goalCases=goals.map{["raw":$0,"rows":ResearchGoalLine.lines($0).map{["raw":$0.raw,"timing":$0.timing,"body":$0.body]}] as [String:Any]}
   var axisCases=[[String:Any]]()
@@ -216,7 +244,7 @@ import ImageIO
       return ["id":theme.rawValue,"light":colors(.light),"dark":colors(.dark)]
     },
     "layout":["sidebar":170,"drawer":344,"dockedWidth":1040,"maxContent":1100,"margin":24,"gap":16,"inset":18,"radius":16],
-    "radar":records,"toolCases":toolTests,"briefCases":briefCases,"speechCases":speechCases,"goalCases":goalCases,"axisCases":axisCases,"weekCases":weekCases,"learningCases":learningCases,"flowCases":flowCases]
+    "cancellationCases":cancellationCases,"radar":records,"toolCases":toolTests,"briefCases":briefCases,"speechCases":speechCases,"goalCases":goalCases,"axisCases":axisCases,"weekCases":weekCases,"learningCases":learningCases,"flowCases":flowCases]
   try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)
   let bytes=try JSONSerialization.data(withJSONObject:contract,options:[.prettyPrinted,.sortedKeys])
   try bytes.write(to:out.appendingPathComponent("mac-contract.json"),options:.atomic)

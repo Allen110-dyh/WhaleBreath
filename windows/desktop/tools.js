@@ -70,6 +70,29 @@ function policy(db,now,request){
  '本轮用户原话 '+request+
  (p().share?'。用户允许附加的偏好 '+JSON.stringify((db.memory||[]).filter(x=>x.category==='boundary'||x.category==='preference'||x.pinned).map(x=>({category:x.category,content:x.content})).slice(0,20)):'');
 }
+ function cancellationRequest(raw){
+  function command(value){
+   const s=value.trim().toLowerCase();
+   if(!/删除|删掉|移除|取消|撤掉|撤下|去掉|删了|\b(?:delete|remove|cancel)\b/.test(s))return false;
+   if(/不要|先别|别删|先不|不用|只讨论|只是问|假设|假如|你觉得|要不要|怎么删除|如何删除|为什么|为啥|\b(?:do not|don't|never|what if|hypothetically|should we|should i|how to|why|explain)\b/.test(s))return false;
+   if(/(?:取消|关掉|关闭|只关).*提醒|日程留着|保留日程/.test(s)&&!/删除|删掉|移除/.test(s))return false;
+   if(/文件|文件夹|资料库|密钥|记忆|清空记录|笔记|收藏|倒数日|纪念日|通知权限/.test(s))return false;
+   const requested=/帮我|替我|给我|请你|麻烦|能不能|可不可以/.test(s)||/^(?:please\s+|(?:can|could|would) you (?:please )?|help me |i want you to )?(?:delete|remove|cancel)\b/.test(s);
+   return !/[?？]|吗$|呢$/.test(s)||requested;
+  }
+  if(command(raw))return true;
+  const pieces=raw.split(/[,，。!?！？;；]/).filter(x=>x.trim());
+  return pieces.length>1&&/帮我|替我|给我|请|麻烦|^(?:delete|remove|cancel|please|can you|could you|would you)\b/i.test(pieces.at(-1))&&command(pieces.at(-1));
+ }
+ function allCancellationSelection(raw){
+  return /^(?:这几项|那几项|这些|那些|这几个|那几个|这批|那批|所有这些|全部这些|全部|全都|都|全选)(?:全|都|是|要|的|取消|删除|删掉|一起|处理|没错|对|掉)*[。！!]?$/u.test(raw.trim());
+ }
+ function mayCancel(raw){
+  if(cancellationRequest(raw))return true;
+  const s=raw.trim().toLowerCase();
+  if(/日程留着|保留日程|保留安排|只关.*提醒/.test(s)||/(?:取消|关掉|关闭).*提醒/.test(s)&&!/删除|删掉|移除/.test(s))return false;
+  return !!s&&!/不要|不用|先别|别删|先不|只讨论|只是问|假设|假如|你觉得|要不要|为什么|为啥|怎么|如何|什么|哪些|多少|几点|是否|是不是|算了|[?？]|[吗么呢]$|\b(?:do not|don't|never|what if|hypothetically|should|how|why|explain|what|which)\b/.test(s);
+ }
  class Run{
   constructor(db,now=new Date(),live={},request=''){
    this.db=structuredClone(db);this.base=structuredClone(db);this.now=now;this.live=live;this.request=request;this.cards=[];this.replan=false;this.changes=[];this.sources=[];
@@ -116,12 +139,38 @@ function policy(db,now,request){
    switch(name){
     case 'search_public_information':case 'read_public_reference':throw Error('需要联网，由应用读取公开来源');
     case 'delete_tasks':{
-     if(!args.ids?.length)throw Error('请先查询要删除的事项');
-     for(const id of args.ids)this.find(id);
-     if(args.occurrence_day){
-      for(const id of args.ids){const t=this.find(id);if(t.repeat==='单次')db.tasks=db.tasks.filter(x=>x.id!==id);else t.skip=[...new Set([...(t.skip||[]),args.occurrence_day])]}
-     }else db.tasks=db.tasks.filter(x=>!args.ids.includes(x.id));
-     this.replan=true;changed('移除 '+args.ids.length+' 项');return {deleted:args.ids.length};
+     return this.invoke('cancel_tasks',{targets:(args.ids||[]).map(id=>({id,scope:(this.find(id).repeat||'单次')==='单次'?'item':args.occurrence_day?'occurrence':'series',occurrence_day:args.occurrence_day||null})),include_completed:false});
+    }
+    case 'cancel_tasks':{
+     if(allCancellationSelection(this.request)&&!this.cancellationContext)throw Error('刚才的删除候选已变化或不完整，请重新查询具体事项');
+     if(!mayCancel(this.request)&&!this.cancellationContext)throw Error('本轮没有明确删除委托，原日程保留');
+     if(typeof args.include_completed!=='boolean'||args.include_completed&&(/保留.*已完成|已完成.*(?:不删|不要|别动|保留)|(?:不要|别删|不删).*已完成/.test(this.request)||!/已完成|完成记录|(?<!未|没|不)完成的|\b(?:completed|finished)\b/i.test(this.request)))throw Error('未要求删除已完成记录，原日程保留');
+     const targets=args.targets;
+     if(!Array.isArray(targets)||!targets.length||targets.length>100||new Set(targets.map(x=>x.id)).size!==targets.length)throw Error('请查询后提交不同事项编号，最多100项');
+     const removed=new Set(targets.filter(x=>x.scope!=='occurrence').map(x=>x.id)),rows=[];
+     for(const a of targets){
+      const t=this.find(a.id),repeat=(t.repeat||'单次')!=='单次';
+      if(this.cancellationContext&&!cancellationRequest(this.request)&&!this.cancellationContext.includes(a.id))throw Error('该事项不在刚才列出的删除范围');
+      if(t.fixed||t.purpose||t.calendarEventID||t.calendarId)throw Error('事项已锁定或来自专用提醒、系统日历，整批未删除');
+      if(!repeat&&t.done?.length&&!args.include_completed)throw Error('已完成事项默认保留，整批未删除');
+      if(a.scope==='occurrence'){
+       if(!repeat||typeof a.occurrence_day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(a.occurrence_day))throw Error('请指定重复安排的当地日期');
+       stamp(a.occurrence_day+' 00:00');
+       if(!W.occurs(t,a.occurrence_day))throw Error('当天没有该重复安排，整批未删除');
+       if(t.done?.includes(a.occurrence_day)&&!args.include_completed)throw Error('这次已完成，整批未删除');
+      }else{
+       if(a.occurrence_day!=null||a.scope!==(repeat?'series':'item'))throw Error('请区分单次事项、某次重复和整个系列');
+       if(db.tasks.some(x=>!x.done?.length&&!removed.has(x.id)&&(x.dependsOn||x.scheduling?.dependsOn)===t.id))throw Error('仍有未选中的后续事项依赖它，整批未删除');
+      }
+      rows.push(t);
+     }
+     for(const a of targets){
+      if(a.scope==='occurrence'){const t=this.find(a.id);t.skip=[...new Set([...(t.skip||[]),a.occurrence_day])]}
+      else db.tasks=db.tasks.filter(x=>x.id!==a.id);
+     }
+     this.cards.push(...rows);this.replan=true;
+     const receipt=(targets.every(x=>x.scope==='occurrence')?'已取消 '+rows.length+' 次安排：':'已删除 '+rows.length+' 项：')+rows.map(x=>'「'+x.title+'」').join('、')+'。';
+     changed(receipt);return {removed:rows.map(object),scope:targets.map(x=>x.scope),committed:false};
     }
     case 'update_task_details':{
      const t=this.find(args.id),next={...t};
@@ -156,6 +205,20 @@ function policy(db,now,request){
      const q=text(args.query,160).toLocaleLowerCase();
      const has=x=>JSON.stringify(x).toLocaleLowerCase().includes(q);
      return {tasks:db.tasks.filter(has).slice(0,40).map(object),projects:db.projects.filter(has).slice(0,16),references:db.library.filter(has).slice(0,20),notes:db.notes.filter(has).slice(0,20),milestones:db.dates.filter(has).slice(0,20)}
+    }
+    case 'search_tasks':{
+     const {queries,status,offset,limit}=args;
+     if(!Array.isArray(queries)||queries.length>20||!['pending','completed','all'].includes(status)||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('请提供关键词、状态和有效分页范围');
+     const norm=s=>s.normalize('NFKC').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+     const keys=queries.map(s=>norm(text(s,160)));
+     const matches=db.tasks.filter(t=>{
+      const completed=(t.repeat||'单次')==='单次'&&!!t.done?.length;
+      if(t.purpose||status!=='all'&&(status==='completed'?!completed:completed))return false;
+      const body=norm([t.title,t.notes||'',...(t.steps||[]).map(x=>x.title),...(t.tags||[])].join(' '));
+      return !keys.length||keys.some(k=>body.includes(k));
+     });
+     const page=matches.slice(offset,offset+limit);
+     return {items:page.map(t=>({...object(t),recurring:(t.repeat||'单次')!=='单次'})),total:matches.length,next_offset:offset+page.length<matches.length?offset+page.length:null};
     }
     case 'get_schedule_and_conflicts':{
      const from=stamp(args.from)||new Date(today+'T00:00'),through=stamp(args.through);
@@ -320,6 +383,6 @@ function policy(db,now,request){
   tool('record_research_note','把导师反馈、进展、目标、阶段、卡点或下一步记入已存在课题。',{project_id:stringType(),kind:{type:'string',enum:['目标','阶段','进展','待解决','导师反馈','下一步']},text:stringType()})
  ];
  const schemas=C.agentTools.concat(extensions);
- return {Run,schemas,extensions,policy,schemaErrors,fieldMap,options,boundary,slots,object,duration,str,stamp};
+ return {Run,schemas,extensions,policy,schemaErrors,fieldMap,options,boundary,slots,object,duration,str,stamp,cancellationRequest,allCancellationSelection,mayCancel};
 })();
 if(typeof module!=='undefined')module.exports=DesktopAgent;

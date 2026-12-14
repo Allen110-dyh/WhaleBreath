@@ -122,6 +122,7 @@ macos/Sources/OnlineVoiceRuntime.swift
 macos/Sources/PersonalAgenda.swift
 macos/Sources/Phase2PlanUI.swift
 macos/Sources/PlanCalendarUI.swift
+macos/Sources/PlanCancellation.swift
 macos/Sources/PlanMigration.swift
 macos/Sources/PlanStore.swift
 macos/Sources/PlanningCalendar.swift
@@ -188,6 +189,7 @@ macos/check.sh
 macos/安装小鲸.command
 tools/files.txt
 tools/package.py
+tools/parity/cancel.cjs
 tools/parity/check.cjs
 tools/parity/live.cjs
 tools/parity/mac-contract.json
