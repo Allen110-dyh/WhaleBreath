@@ -173,3 +173,6 @@ body.dark{--glass-base:#191a1e}
 .dot{min-height:0;width:18px;height:18px;padding:0;border-radius:50%}
 .launch-options{gap:7px}
 .launch-options .toggle-row{min-height:18px;padding:0}
+
+.foot{padding-left:0;padding-right:0}
+.dot{flex-shrink:0}

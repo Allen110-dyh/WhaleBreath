@@ -158,6 +158,9 @@ func syncNotification() {
 				if noticeView != v || !noticeWanted {
 					return
 				}
+				if testMode {
+					fmt.Printf("NOTICE %s height %.0f\n", msg.Action, msg.Height)
+				}
 				if msg.Action == "ready" {
 					noticeReady = true
 					queueNotification()

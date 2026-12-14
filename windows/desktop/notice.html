@@ -43,7 +43,9 @@ function render(data){
  document.body.classList.toggle('collapsed',collapsed);
  const actions=document.querySelector('#actions');actions.replaceChildren();
  for(const item of data.actions||[]){const b=document.createElement('button');b.type='button';b.textContent=item.title;b.className=item.style||'';b.dataset.command=String(item.id);actions.append(b)}
- document.fonts.ready.then(()=>requestAnimationFrame(resize));
+ // A hidden native window cannot deliver requestAnimationFrame until it is shown.
+ // Load bundled faces explicitly, then measure; resize tells the host to show it.
+ Promise.allSettled([document.fonts.load('14px "Whale Noto"','提醒'),document.fonts.load('14px "Whale Inter"','Reminder')]).then(resize);
 }
 document.addEventListener('click',e=>{
  const command=e.target.closest('[data-command]');if(command){send('command',{command:+command.dataset.command});return}
